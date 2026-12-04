@@ -2,7 +2,7 @@
 
 A retrieval-augmented generation (RAG) system that answers questions about French labor law, **built from scratch without frameworks** and **evaluated with retrieval metrics**.
 
-> Status: work in progress. Retrieval, evaluation and a first generation step (OpenAI) work. In progress: answering in the language of the question, evaluating the generated answers, and adding a local model (Ollama).
+> Status: work in progress. Retrieval, evaluation and generation with OpenAI (with source citations and answers in the language of the question) work. In progress: evaluating the generated answers, and adding a local model (Ollama).
 
 ## Goal
 
@@ -23,7 +23,7 @@ Understand every step of a RAG pipeline by implementing it myself, then measure 
 2. Chunking (size and overlap studied as parameters): v1 done, other strategies to come
 3. Embeddings with `sentence-transformers` ✅ (`multilingual-e5-small`, then `multilingual-e5-base`)
 4. Vector search: NumPy cosine similarity ✅, then FAISS
-5. Generation with an LLM (OpenAI, then a local model with Ollama), with source citations
+5. Generation with an LLM, with source citations: OpenAI ✅, then a local model with Ollama
 6. Evaluation: hit rate and MRR on the evaluation set ✅ (baseline recorded below)
 7. Comparison with a LangChain implementation
 
@@ -37,13 +37,16 @@ Understand every step of a RAG pipeline by implementing it myself, then measure 
 | Embed and index | `src/build_index.py` | `data/index/` (not versioned) |
 | Search | `src/search.py` | top-k chunks for a question |
 | Evaluate | `src/evaluate.py` | hit rate @1/3/5 and MRR |
+| Generate | `src/generate.py` | cited answer for a question (test answers in `answers.md`) |
 
 Current configuration:
 
 - **Chunking v1:** one chunk per article, prefixed with `Article <id>:`.
 - **Embedding model:** `intfloat/multilingual-e5-small`, with the `passage: ` prefix for documents and `query: ` for questions, normalized embeddings. (V2 tested `multilingual-e5-base`; switch `MODEL_NAME` in `src/build_index.py` and rebuild the index to use it.)
 - **Search:** cosine similarity (dot product of normalized vectors) over a NumPy matrix, top 5.
-- **Reranking (optional, `use_reranker=True`):** the top `n_candidates=10` chunks are re-scored by the cross-encoder `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, and the best 5 are kept. `src/evaluate.py` currently runs with `USE_RERANKER = True`.
+- **Reranking (optional, `use_reranker=True`):** the top `n_candidates=10` chunks are re-scored by the cross-encoder `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, and the best 5 are kept. `src/evaluate.py` currently runs with `USE_RERANKER = True` and `N_CANDIDATES = 10`.
+- **Generation:** `gpt-5.4-mini` through the OpenAI API. The top 5 reranked articles are passed as context, each tagged with its id (e.g. `[L1221-23]`). The system prompt (in French) requires answering only from the provided articles, citing every claim with the exact article id, never citing an article that was not provided, and answering partially when the articles only partly cover the question. If no article covers the topic, the model must reply with a fixed refusal sentence ("Le corpus ne contient pas la réponse à cette question."), which the code detects and logs.
+- **Answer language:** the language of the question is detected in code with `langdetect` (falling back to French if detection fails) and converted to a language name with `pycountry`. The user message gives it as the default answer language, followed by the question itself, placed last so that an explicit request in the question ("please answer in Arabic") overrides the default.
 
 ## Results
 
@@ -147,6 +150,24 @@ Observations:
 - With 10 candidates, a few wrong-topic articles still appear (`L1221-23` in q09, `L1221-25` in q14) but lower in the ranking.
 - Same caveat: 11 questions, so each difference rests on one or two questions; the mechanism behind each change is what supports the conclusion.
 
+### Generation (first test)
+
+`src/generate.py` was run on 3 test questions, and the answers are saved in `answers.md`. This is a manual check, not a metric: the generated answers are not scored yet.
+
+| Question | Answer language | Articles cited |
+|----------|-----------------|----------------|
+| manager refusing a day off, "Please answer in arabic" (English) | Arabic | `L3141-12`, `L3141-3` |
+| manager refusing a day off (English) | English | `L3141-12`, `L3141-3`, `L3141-6` |
+| "Chez KFC, la période d'essai est-elle obligatoire ?" | French | `L1221-23` |
+
+Observations:
+
+- **Language handling works:** the English question is answered in English, the French one in French, and the explicit request for Arabic overrides the detected language (English).
+- **Citations are grounded:** every cited article was among the retrieved articles, and each claim matches the text of the article it cites (checked against `data/raw/`).
+- **Partial answers instead of refusals:** for the day-off question, no article says whether a manager can refuse, and the model says so explicitly, then reports what the articles do contain. For the KFC question it states the rule of `L1221-23` (a trial period must be written in the contract) and notes that the text says nothing about KFC specifically. Neither question triggers the refusal sentence, as intended by rule 3 of the prompt.
+- **Limit of the retrieval, not the generation:** the day-off answer does not mention the employer's role in setting the leave period and the order of departures in detail, because those rules are outside the 20-article corpus.
+- **Translation detail:** *jours ouvrables* is rendered as "working days" in English, which is close but not exact (in French law, *ouvrables* counts every day except Sunday and public holidays).
+
 ## Project structure
 
 ```
@@ -166,6 +187,8 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
+Generation needs an OpenAI API key in a `.env` file at the project root (`OPENAI_API_KEY=...`; `.env` is git-ignored).
+
 `data/raw/`, `data/corpus.jsonl` and `data/chunks_v1.jsonl` are versioned. Only `data/index/` must be generated. To run the whole pipeline from scratch:
 
 ```bash
@@ -175,6 +198,7 @@ uv run python src/build_chunks.py       # builds data/chunks_v1.jsonl
 uv run python src/build_index.py        # embeds chunks into data/index/
 uv run python src/evaluate.py           # prints hit rate and MRR
 uv run python src/search.py             # interactive search
+uv run python src/generate.py           # answers the test questions, writes answers.md
 ```
 
 ## Disclaimer

@@ -21,22 +21,25 @@ def first_hit_rank(retrieved_articles, expected_articles):
 
 def all_hit_ranks(retrieved_articles, expected_articles):
     """Ranks of all expected articles found in the results."""
-    return [rank for rank, article_id in enumerate(retrieved_articles, start=1)
-            if article_id in expected_articles]
-            
-
-
-        
+    return [
+        rank
+        for rank, article_id in enumerate(retrieved_articles, start=1)
+        if article_id in expected_articles
+    ]
 
 
 def main():
     print(f"Reranker: {USE_RERANKER}, candidates: {N_CANDIDATES}, k: {K}")
-    chunk_to_article = {c["chunk_id"]: c["article_id"] for c in load_corpus(CHUNKS_PATH)}
+    chunk_to_article = {
+        c["chunk_id"]: c["article_id"] for c in load_corpus(CHUNKS_PATH)
+    }
     questions = [q for q in load_corpus(QUESTIONS_PATH) if q["expected_articles"]]
 
     ranks = []
     for q in questions:
-        results = search(q["question"], k=K, use_reranker=USE_RERANKER,n_candidates=N_CANDIDATES)
+        results = search(
+            q["question"], k=K, use_reranker=USE_RERANKER, n_candidates=N_CANDIDATES
+        )
         retrieved_articles = [chunk_to_article[chunk_id] for chunk_id, _ in results]
         rank = first_hit_rank(retrieved_articles, q["expected_articles"])
         ranks.append(rank)

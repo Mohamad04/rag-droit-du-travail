@@ -5,17 +5,17 @@ from pathlib import Path
 CORPUS_PATH = Path("data/corpus.jsonl")
 OUT_PATH = Path("data/chunks,jsonl")
 
+
 def load_corpus(path):
     """Read corpus.jsonl and return a list of article dicts."""
     # TODO: read the file line by line, json.loads each line, return the list
     articles = []
-    with open(path,"r",encoding="utf-8") as corpus:
+    with open(path, "r", encoding="utf-8") as corpus:
         for line in corpus:
             line = line.strip()
             if line:
                 articles.append(json.loads(line))
     return articles
-
 
 
 def chunk_v1(article):
@@ -26,7 +26,7 @@ def chunk_v1(article):
         "chunk_id": f"{article['id']}#0",
         "article_id": article["id"],
         "topic": article["topic"],
-        "text": f"Article {article['id']}: {article["text"]}"
+        "text": f"Article {article['id']}: {article['text']}",
     }
     return [record_chunk]
 
@@ -40,9 +40,9 @@ STRATEGIES = {
 def write_chunks(chunks, path):
     """Write the chunks to a JSONL file."""
     # TODO: open once, json.dumps each chunk with ensure_ascii=False
-    with open(path,"w", encoding="utf-8") as out:
-        for chunk in chunks:
-            out.write(json.dumps(chunk,ensure_ascii=False)+ "\n")
+    with open(path, "w", encoding="utf-8") as out:
+        out.writelines(json.dumps(chunk, ensure_ascii=False) + "\n" for chunk in chunks)
+
 
 def main():
     parser = argparse.ArgumentParser()
