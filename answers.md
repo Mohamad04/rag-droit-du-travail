@@ -1,13 +1,36 @@
 ## I'm a manager, and my employee is asking me for a day off. Am I allowed to refuse his request? Please answer in arabic
 
-لا يجيب النص المرفق صراحةً على ما إذا كان يحق لك رفض طلب يوم إجازة. لكنه يذكر أن الإجازة يمكن أخذها ابتداءً من التوظيف، مع بقاء قواعد تحديد فترة أخذ الإجازات وترتيب المغادرة وقواعد تجزئة الإجازة [L3141-12]. كما يذكر أن للموظف حقًا في إجازة قدرها يومان ونصف يوم عمل عن كل شهر عمل فعلي، بحد أقصى 30 يومًا عمل [L3141-3].
+نعم، لكن النصوص المتاحة لا تنص صراحةً على حقّك في الرفض أو شروطه. فهي تذكر فقط أن الإجازات يمكن أخذها ابتداءً من التوظيف، مع مراعاة قواعد تحديد فترة الإجازة وترتيب المغادرين وقواعد تجزئة الإجازة [L3141-12]. كما تذكر أن للعامل حقًا في 2.5 يوم عمل من الإجازة لكل شهر عمل فعلي، بحد أقصى 30 يومًا عملًا [L3141-3].
+
+Retrieved:
+
+- L3141-3#0 (-3.007)
+- L3141-12#0 (-3.482)
+- L3141-6#0 (-3.542)
+- L3141-9#0 (-3.891)
+- L1221-23#0 (-4.190)
 
 ## I'm a manager, and my employee is asking me for a day off. Am I allowed to refuse his request?
 
-The provided articles do not say whether you may refuse a day-off request. They only say that leave can be taken from hiring, subject to rules on the leave-taking period, order of departures, and split leave [L3141-12], and that the employee accrues 2.5 working days of leave per month, up to 30 working days [L3141-3]. They also say that absences cannot reduce leave rights by more than proportionally [L3141-6].
+The provided articles do not say whether you may refuse a day off request. They only say that annual leave is earned at 2.5 working days per month, up to 30 working days [L3141-3], that leave can be taken from hiring [L3141-12], and that the rules for the leave period and departure order are set by the relevant rules mentioned in the section [L3141-12].
+
+Retrieved:
+
+- L3141-3#0 (-3.310)
+- L3141-12#0 (-3.826)
+- L3141-6#0 (-3.868)
+- L1221-23#0 (-4.460)
+- L3141-10#0 (-4.478)
 
 ## Chez KFC, la période d'essai est-elle obligatoire ?
 
-La période d’essai n’est pas présumée : elle doit être expressément prévue dans la lettre d’engagement ou le contrat de travail. [L1221-23]  
-Le texte fourni ne dit pas qu’elle est obligatoire chez KFC, ni dans quel type d’entreprise elle s’impose. [L1221-23]
+Non, la période d’essai n’est pas obligatoire en soi : elle « peut comporter » une période d’essai, et elle doit être expressément stipulée dans le contrat ou la lettre d’engagement [L1221-19][L1221-23]. En revanche, si elle est prévue, ses durées sont encadrées par la loi [L1221-22][L1221-19].
+
+Retrieved:
+
+- L1221-22#0 (-1.449)
+- L1221-23#0 (-1.547)
+- L1221-20#0 (-1.889)
+- L1221-19#0 (-2.378)
+- L1221-21#0 (-2.618)
 

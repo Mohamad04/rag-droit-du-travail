@@ -105,7 +105,7 @@ def generate(question):
 
     answer = choice.message.content or ""
     logger.info("Refusal: %s", answer.strip() == REFUSAL)
-    return answer
+    return GenerationResult(answer=answer, retrieved=results)
 
 
 if __name__ == "__main__":
@@ -135,6 +135,12 @@ if __name__ == "__main__":
     # The VS Code terminal can't display Arabic properly: also write the answers to a file.
     with open("answers.md", "w", encoding="utf-8") as f:
         for question in test_questions:
-            answer = generate(question)
-            print(f"\n{answer}\n")
-            f.write(f"## {question}\n\n{answer}\n\n")
+            generation_result = generate(question)
+            print(f"\n{generation_result.answer}\n")
+            f.write(f"## {question}\n\n{generation_result.answer}\n\n")
+            f.write("Retrieved:\n\n")
+            f.writelines(
+                f"- {chunk_id} ({score:.3f})\n"
+                for chunk_id, score in generation_result.retrieved
+            )
+            f.write("\n")
