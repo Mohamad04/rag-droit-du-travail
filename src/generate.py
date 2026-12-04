@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 
 import dotenv
 import pycountry
@@ -6,6 +7,13 @@ from langdetect import DetectorFactory, LangDetectException, detect
 from openai import OpenAI
 
 from search import chunk_texts, search
+
+
+@dataclass
+class GenerationResult:
+    answer: str
+    retrieved: list[tuple[str, float]]
+
 
 logger = logging.getLogger(__name__)
 DetectorFactory.seed = 0
@@ -106,8 +114,16 @@ if __name__ == "__main__":
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     # DEBUG applies to every library too: keep only our own debug messages.
-    for noisy in ("httpx", "httpx2", "httpcore", "openai", "urllib3",
-                  "sentence_transformers", "huggingface_hub", "filelock"):
+    for noisy in (
+        "httpx",
+        "httpx2",
+        "httpcore",
+        "openai",
+        "urllib3",
+        "sentence_transformers",
+        "huggingface_hub",
+        "filelock",
+    ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
     test_questions = [

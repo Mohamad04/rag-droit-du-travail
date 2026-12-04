@@ -12,10 +12,10 @@ output_path = Path("data/corpus.jsonl")
 with open(output_path, "w", encoding="utf-8") as out:
     for path in sorted(raw_dir.glob("*.txt")):
         raw = path.read_text(encoding="utf-8")
-        text = raw.split("\n", 1)[1].strip()   
+        text = raw.split("\n", 1)[1].strip()
 
-        article_id = path.stem                  
-        prefix = article_id.split("-")[0]       
+        article_id = path.stem
+        prefix = article_id.split("-")[0]
         if prefix not in TOPIC:
             raise ValueError(f"No topic defined for article {article_id}")
 

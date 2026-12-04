@@ -1,6 +1,6 @@
-from pathlib import Path
 import json
 import statistics
+from pathlib import Path
 
 data_path = Path("data/corpus.jsonl")
 
@@ -18,6 +18,8 @@ with open(data_path, "r", encoding="utf-8") as f:
                 lengths[record["id"]] = n_words
             except json.JSONDecodeError as e:
                 print(f"Error parsing line:{e}")
-    for article_id, n_words in sorted(lengths.items(), key=lambda x: x[1], reverse=True):
+    for article_id, n_words in sorted(
+        lengths.items(), key=lambda x: x[1], reverse=True
+    ):
         print(article_id, n_words)
 print(f"Median: {statistics.median(lengths.values())} words")
