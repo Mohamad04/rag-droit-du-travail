@@ -8,7 +8,6 @@ OUT_PATH = Path("data/chunks,jsonl")
 
 def load_corpus(path):
     """Read corpus.jsonl and return a list of article dicts."""
-    # TODO: read the file line by line, json.loads each line, return the list
     articles = []
     with open(path, "r", encoding="utf-8") as corpus:
         for line in corpus:

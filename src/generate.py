@@ -6,12 +6,13 @@ import pycountry
 from langdetect import DetectorFactory, LangDetectException, detect
 from openai import OpenAI
 
+from schemas import LLMAnswer
 from search import chunk_texts, search
 
 
 @dataclass
 class GenerationResult:
-    answer: str
+    llm_answer: LLMAnswer
     retrieved: list[tuple[str, float]]
 
 
@@ -20,16 +21,15 @@ DetectorFactory.seed = 0
 
 MODEL = "gpt-5.4-mini"
 
-REFUSAL = "Le corpus ne contient pas la réponse à cette question."
 
-SYSTEM_PROMPT = f"""Tu es un assistant qui répond aux questions sur le Code du travail français.
+SYSTEM_PROMPT = """Tu es un assistant qui répond aux questions sur le Code du travail français.
 Voici les règles que tu dois suivre :
 1. Réponds uniquement à partir des articles fournis, jamais à partir de tes connaissances.
-2. Cite la source de chaque affirmation avec l'identifiant exact entre crochets, par exemple [L1221-23].
-3. Si les articles ne répondent qu'en partie, réponds avec ce qu'ils contiennent et précise ce qui n'y figure pas.
-   Ne refuse que si aucun article ne traite du sujet de la question. Dans ce cas, réponds exactement par cette phrase, et rien d'autre : {REFUSAL}
-4. Ne cite jamais un article qui ne figure pas dans les articles fournis.
-5. Réponds de manière claire et brève, pour quelqu'un qui n'est pas juriste.
+2. Dans le champ answer, cite la source de chaque affirmation avec l'identifiant exact entre crochets, par exemple [L1221-23].
+3. Ne cite jamais un article qui ne figure pas dans les articles fournis.
+4. Si les articles répondent au moins en partie à la question, mets le champ answerable à true. Réponds avec ce qu'ils contiennent, puis mentionne les parties de la question auxquelles ils ne répondent pas.
+5. Si aucun article ne répond à la question, même en partie, mets le champ answerable à false. Dans ce cas, indique dans answer que les articles fournis ne traitent pas de ce sujet, en précisant lequel, et suggère si possible où chercher (par exemple service-public.fr ou la convention collective). N'y cite aucun article.
+6. Réponds de manière claire et brève, pour quelqu'un qui n'est pas juriste.
 """
 
 dotenv.load_dotenv()
@@ -93,7 +93,9 @@ def generate(question):
     ]
 
     # 3. LLM call
-    response = client.chat.completions.create(model=MODEL, messages=messages)
+    response = client.chat.completions.parse(
+        model=MODEL, messages=messages, response_format=LLMAnswer
+    )
     choice = response.choices[0]
     logger.debug("Finish reason: %s", choice.finish_reason)
     if response.usage:
@@ -103,9 +105,14 @@ def generate(question):
             response.usage.completion_tokens,
         )
 
-    answer = choice.message.content or ""
-    logger.info("Refusal: %s", answer.strip() == REFUSAL)
-    return GenerationResult(answer=answer, retrieved=results)
+    llm_answer = choice.message.parsed
+    if llm_answer is None:
+        raise ValueError(
+            f"No structured answer (finish_reason={choice.finish_reason}, "
+            f"refusal={choice.message.refusal!r})"
+        )
+    logger.info("Refusal: %s", not llm_answer.answerable)
+    return GenerationResult(llm_answer=llm_answer, retrieved=results)
 
 
 if __name__ == "__main__":
@@ -136,8 +143,8 @@ if __name__ == "__main__":
     with open("answers.md", "w", encoding="utf-8") as f:
         for question in test_questions:
             generation_result = generate(question)
-            print(f"\n{generation_result.answer}\n")
-            f.write(f"## {question}\n\n{generation_result.answer}\n\n")
+            print(f"\n{generation_result.llm_answer.answer}\n")
+            f.write(f"## {question}\n\n{generation_result.llm_answer.answer}\n\n")
             f.write("Retrieved:\n\n")
             f.writelines(
                 f"- {chunk_id} ({score:.3f})\n"
