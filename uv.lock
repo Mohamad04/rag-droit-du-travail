@@ -1189,6 +1189,7 @@ dependencies = [
     { name = "numpy" },
     { name = "openai" },
     { name = "pycountry" },
+    { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "sentence-transformers" },
 ]
@@ -1205,6 +1206,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "openai", specifier = ">=3.48.0" },
     { name = "pycountry", specifier = ">=26.2.16" },
+    { name = "pydantic", specifier = ">=2.14.3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "sentence-transformers", specifier = ">=6.2.0" },
 ]
