@@ -19,6 +19,8 @@ def main():
     count_refusals = 0
     count_clean_refusals = 0
     recalls = []
+    total_invented = 0
+
     for gen in generations:
         q = questions[gen["id"]]
         citations = extract_citations(gen["answer"])
@@ -43,6 +45,16 @@ def main():
         expected = q["expected_articles"]
         intersection = set(citations) & set(expected)
         missing_from_citation = set(expected) - set(citations)
+
+        retrieved_articles = {
+            chunk_id.split("#")[0] for chunk_id, _ in gen["retrieved"]
+        }
+
+        invented_citation = set(citations) - retrieved_articles
+        if invented_citation:
+            total_invented += len(invented_citation)
+            print(f"{q['id']} cited {invented_citation} which was not retrieved")
+
         if expected_answerable and gen["answerable"]:
             recall = len(intersection) / len(expected)
             recalls.append(recall)
@@ -50,9 +62,7 @@ def main():
                 print(
                     f"{q['id']} didn't cite all expected articles it missed {missing_from_citation}"
                 )
-            retrieved_articles = {
-                chunk_id.split("#")[0] for chunk_id, _ in gen["retrieved"]
-            }
+
             not_cited = retrieved_articles & missing_from_citation
             not_retrieved = missing_from_citation - retrieved_articles
             if not_cited:
@@ -63,7 +73,7 @@ def main():
                 print(
                     f"{q['id']} didn't retrieve these expected articles: {not_retrieved}"
                 )
-
+    print(f"The total invented citations is {total_invented}")
     print(
         f"Refusal decision accuracy: {count_correct_answerable} / {len(generations)} "
     )
