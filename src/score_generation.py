@@ -18,6 +18,7 @@ def main():
     generations = load_corpus(GENERATIONS_PATH)
     count_refusals = 0
     count_clean_refusals = 0
+    recalls = []
     for gen in generations:
         q = questions[gen["id"]]
         citations = extract_citations(gen["answer"])
@@ -38,10 +39,38 @@ def main():
                 print(
                     f"{q['id']}: refusal that cites articles, citations= {citations} "
                 )
+
+        expected = q["expected_articles"]
+        intersection = set(citations) & set(expected)
+        missing_from_citation = set(expected) - set(citations)
+        if expected_answerable and gen["answerable"]:
+            recall = len(intersection) / len(expected)
+            recalls.append(recall)
+            if recall < 1:
+                print(
+                    f"{q['id']} didn't cite all expected articles it missed {missing_from_citation}"
+                )
+            retrieved_articles = {
+                chunk_id.split("#")[0] for chunk_id, _ in gen["retrieved"]
+            }
+            not_cited = retrieved_articles & missing_from_citation
+            not_retrieved = missing_from_citation - retrieved_articles
+            if not_cited:
+                print(
+                    f"{q['id']} retrieved these expected articles: {not_cited} but did not cite them"
+                )
+            if not_retrieved:
+                print(
+                    f"{q['id']} didn't retrieve these expected articles: {not_retrieved}"
+                )
+
     print(
         f"Refusal decision accuracy: {count_correct_answerable} / {len(generations)} "
     )
     print(f"Clean Refusals: {count_clean_refusals} / {count_refusals}")
+    print(
+        f"Citation recall: {sum(recalls) / len(recalls):.2f} ({len(recalls)} answered questions)"
+    )
 
 
 if __name__ == "__main__":
