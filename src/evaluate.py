@@ -28,6 +28,12 @@ def all_hit_ranks(retrieved_articles, expected_articles):
     ]
 
 
+def recall_at_k(retrieved_articles, expected_articles, k):
+    """Returns the recall of retrieved articles"""
+    found = set(retrieved_articles[:k]) & set(expected_articles)
+    return len(found) / len(expected_articles)
+
+
 def main():
     print(f"Reranker: {USE_RERANKER}, candidates: {N_CANDIDATES}, k: {K}")
     chunk_to_article = {
@@ -36,6 +42,11 @@ def main():
     questions = [q for q in load_corpus(QUESTIONS_PATH) if q["expected_articles"]]
 
     ranks = []
+    recalls = {
+        1: [],
+        3: [],
+        5: [],
+    }
     for q in questions:
         results = search(
             q["question"], k=K, use_reranker=USE_RERANKER, n_candidates=N_CANDIDATES
@@ -43,6 +54,10 @@ def main():
         retrieved_articles = [chunk_to_article[chunk_id] for chunk_id, _ in results]
         rank = first_hit_rank(retrieved_articles, q["expected_articles"])
         ranks.append(rank)
+        for k in [1, 3, 5]:
+            recalls[k].append(
+                recall_at_k(retrieved_articles, q["expected_articles"], k)
+            )
         if rank != 1:
             print(f"\n{q['id']}: {q['question']}")
             print(f"  expected {q['expected_articles']}, got rank {rank}")
@@ -55,6 +70,10 @@ def main():
         print(f"Hit rate @{k}: {hit:.3f}")
     mrr = sum(1 / r for r in ranks if r is not None) / n
     print(f"MRR average: {mrr:.3f}")
+    for k in [1, 3, 5]:
+        recall = sum(recalls[k]) / len(recalls[k])
+        print(f"recall@{k}: {recall:.3f}")
+
 
 
 if __name__ == "__main__":
