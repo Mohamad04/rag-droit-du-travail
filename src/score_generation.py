@@ -1,7 +1,22 @@
 import re
 from pathlib import Path
 
+from dataclasses import dataclass
+
 from build_chunks import load_corpus
+
+@dataclass
+class QuestionScore:
+    id: str
+    expected_answerable: bool
+    answerable: bool
+    decision_correct: bool
+    expected: list[str]
+    citations: list[str]
+    invented: list[str]
+    missed_not_retrieved: list[str]
+    missed_not_cited: list[str]
+
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
 GENERATIONS_PATH = Path("eval/generations.jsonl")
@@ -10,6 +25,44 @@ GENERATIONS_PATH = Path("eval/generations.jsonl")
 def extract_citations(answer: str) -> list[str]:
     items = re.findall(r"\[(L\d{4}-\d+)\]", answer)
     return list(dict.fromkeys(items))
+
+
+def score_question(gen: dict, question: dict) -> QuestionScore:
+    """Scores a single question."""
+    citations = extract_citations(gen['answer'])
+    retrieved_articles = {
+                        chunk_id.split("#")[0] for chunk_id, _ in gen["retrieved"]
+                    }
+    expected_articles = question['expected_articles']
+    expected = set(expected_articles)
+    cited = set(citations)
+    missed = expected - cited
+    return QuestionScore(
+    id=gen["id"],
+    expected_answerable=bool(expected),
+    answerable=gen["answerable"],
+    decision_correct=gen["answerable"] == bool(expected),
+    expected=sorted(expected),
+    citations=citations,
+    invented=sorted(cited - retrieved_articles),
+    missed_not_retrieved=sorted(missed - retrieved_articles),
+    missed_not_cited=sorted(missed & retrieved_articles),
+    )
+
+
+def compute_metrics(results: list[QuestionScore]) -> dict:
+    if not results:
+        raise ValueError("Results must not be an empty list")
+    decision_correct_count = sum( r.decision_correct for r in results)
+    invented_count = sum(len(r.invented) for r in results)
+    citations_and_expected = sum(len(r.expected) - len(r.missed_not_retrieved) - len(r.missed_not_cited) for r in results)
+    expected = sum(len(r.expected) for r in results)
+    recall = citations_and_expected / expected if expected else 0.0
+    return {
+        "refusal_decision_accuracy": decision_correct_count / len(results),
+        "invented_citations" : invented_count,
+        "recall" : recall
+    }
 
 
 def score(generations_path) -> dict:
@@ -63,7 +116,11 @@ def score(generations_path) -> dict:
 
 
 def main():
-    print(score(GENERATIONS_PATH))
+    gens = load_corpus(GENERATIONS_PATH)
+    questions = {q["id"]: q for q in load_corpus(QUESTIONS_PATH)}
+    results = [score_question(gen, questions[gen['id']]) for gen in gens]
+    metrics = compute_metrics(results)
+    print(metrics)
 
 
 if __name__ == "__main__":
