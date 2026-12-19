@@ -55,13 +55,13 @@ def compute_metrics(results: list[QuestionScore]) -> dict:
         raise ValueError("Results must not be an empty list")
     decision_correct_count = sum( r.decision_correct for r in results)
     invented_count = sum(len(r.invented) for r in results)
-    citations_and_expected = sum(len(r.expected) - len(r.missed_not_retrieved) - len(r.missed_not_cited) for r in results)
+    expected_cited = sum(len(r.expected) - len(r.missed_not_retrieved) - len(r.missed_not_cited) for r in results)
     expected = sum(len(r.expected) for r in results)
-    recall = citations_and_expected / expected if expected else 0.0
+    recall = expected_cited / expected if expected else 0.0
     return {
         "refusal_decision_accuracy": decision_correct_count / len(results),
         "invented_citations" : invented_count,
-        "recall" : recall
+        "expected_article_recall" : recall
     }
 
 
@@ -114,12 +114,26 @@ def score(generations_path) -> dict:
     return scores
 
 
+def failure_report(results: list[QuestionScore]) -> list[dict]:
+    return [
+        {
+            "id": r.id,
+            "expected": r.expected,
+            "missed_not_retrieved": r.missed_not_retrieved,
+            "missed_not_cited": r.missed_not_cited,
+        }
+        for r in results
+        if r.missed_not_retrieved or r.missed_not_cited
+    ]
+            
+
 
 def main():
     gens = load_corpus(GENERATIONS_PATH)
     questions = {q["id"]: q for q in load_corpus(QUESTIONS_PATH)}
     results = [score_question(gen, questions[gen['id']]) for gen in gens]
     metrics = compute_metrics(results)
+    print(failure_report(results))
     print(metrics)
 
 
