@@ -2,8 +2,15 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from generate import generate, GenerationResult
+from score_generation import extract_citations
+from search import chunk_texts
 
 app = FastAPI(title="RAG Code du travail")
+
+
+class Source(BaseModel):
+    article_id: str
+    text: str
 
 
 class AskRequest(BaseModel):
@@ -13,7 +20,18 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answerable: bool
     answer: str
-    articles: list[str]
+    sources: list[Source]
+
+
+def build_sources(answer: str, retrieved: list[tuple[str, float]]) -> list[Source]:
+    """Return the retrieved articles that the answer cites, with their text."""
+    citations = extract_citations(answer)
+    sources = []
+    for chunk_id, _ in retrieved:
+        article_id = chunk_id.split("#")[0]
+        if article_id in citations:
+            sources.append(Source(article_id=article_id, text=chunk_texts[chunk_id]))
+    return sources
 
 
 @app.post("/ask")
@@ -22,7 +40,8 @@ def ask(request: AskRequest) -> AskResponse:
     return AskResponse(
         answerable=generation_result.llm_answer.answerable,
         answer=generation_result.llm_answer.answer,
-        articles=[
-            chunk_id.split("#")[0] for chunk_id, _ in generation_result.retrieved
-        ],
+        sources=build_sources(
+            answer=generation_result.llm_answer.answer,
+            retrieved=generation_result.retrieved,
+        ),
     )
