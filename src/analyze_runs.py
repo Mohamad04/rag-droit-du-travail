@@ -12,8 +12,8 @@ def count_decision_errors(reports: list[dict]) -> Counter:
     errors = Counter()
     for report in reports:
         for q in report["per_question"]:
-            if not q['decision_correct']:
-                errors[q['id']] += 1
+            if not q["decision_correct"]:
+                errors[q["id"]] += 1
     return errors
 
 
@@ -25,7 +25,7 @@ def main() -> None:
 
     reports = [score(path, QUESTIONS_PATH) for path in sorted(run_dir.glob("*.jsonl"))]
     if not reports:
-        raise FileNotFoundError(f"No .jsonl files found in {run_dir}")   # your line
+        raise FileNotFoundError(f"No .jsonl files found in {run_dir}")
     print(count_decision_errors(reports))
 
 
