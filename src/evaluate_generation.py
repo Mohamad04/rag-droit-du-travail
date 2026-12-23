@@ -8,14 +8,11 @@ from generate import MODEL, generate
 logger = logging.getLogger(__name__)
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
-GENERATIONS_PATH = "eval/generations.jsonl"
+GENERATIONS_PATH = Path("eval/generations.jsonl")
 
 
-def main():
-    questions = load_corpus(QUESTIONS_PATH)
-    logger.info("Generating answers for %d questions with %s", len(questions), MODEL)
-
-    with open(GENERATIONS_PATH, "w", encoding="utf-8") as f:
+def generate_all(questions: list[dict], output_path: Path) -> None:
+    with open(output_path, "w", encoding="utf-8") as f:
         for i, q in enumerate(questions, start=1):
             try:
                 result = generate(question=q["question"])
@@ -31,6 +28,13 @@ def main():
             }
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             logger.info("[%d/%d] %s done", i, len(questions), q["id"])
+
+
+def main():
+    questions = load_corpus(QUESTIONS_PATH)
+    logger.info("Generating answers for %d questions with %s", len(questions), MODEL)
+    generate_all(questions, GENERATIONS_PATH)
+    
 
 
 if __name__ == "__main__":
