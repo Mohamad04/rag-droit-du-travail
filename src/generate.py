@@ -74,13 +74,11 @@ def build_user_message(question, context, lang_code):
 def generate(question: str) -> GenerationResult:
     logger.info("Question: %s", question)
 
-    # 1. Retrieval
     results = search(question=question, use_reranker=True)
     logger.debug("Retrieved %d chunks:", len(results))
     for rank, (chunk_id, score) in enumerate(results, start=1):
         logger.debug("  %d. %s (score %.3f)", rank, chunk_id, score)
 
-    # 2. Context, language and user message
     context = build_context(results)
     lang_code = detect_language(question)
     user_message = build_user_message(question, context, lang_code)
@@ -91,7 +89,6 @@ def generate(question: str) -> GenerationResult:
         {"role": "user", "content": user_message},
     ]
 
-    # 3. LLM call
     response = client.chat.completions.parse(
         model=MODEL, messages=messages, response_format=LLMAnswer
     )
@@ -119,7 +116,7 @@ if __name__ == "__main__":
         level=logging.DEBUG,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    # DEBUG applies to every library too: keep only our own debug messages.
+
     for noisy in (
         "httpx",
         "httpx2",
@@ -138,7 +135,6 @@ if __name__ == "__main__":
         "Chez KFC, la période d'essai est-elle obligatoire ?",
     ]
 
-    # The VS Code terminal can't display Arabic properly: also write the answers to a file.
     with open("answers.md", "w", encoding="utf-8") as f:
         for question in test_questions:
             generation_result = generate(question)
