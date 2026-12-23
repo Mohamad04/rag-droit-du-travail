@@ -32,12 +32,10 @@ def main() -> None:
 
     runs = []
     for i in range(1, N_RUNS + 1):
-        output_path = (
-            run_dir / f"run_{i}.jsonl"
-        )
-        generate_all(questions, output_path)  
-        report = score(output_path, QUESTIONS_PATH)  
-        runs.append(report["metrics"])  
+        output_path = run_dir / f"run_{i}.jsonl"
+        generate_all(questions, output_path)
+        report = score(output_path, QUESTIONS_PATH)
+        runs.append(report["metrics"])
 
     print(aggregate(runs))
 
