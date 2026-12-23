@@ -34,7 +34,6 @@ def main():
     questions = load_corpus(QUESTIONS_PATH)
     logger.info("Generating answers for %d questions with %s", len(questions), MODEL)
     generate_all(questions, GENERATIONS_PATH)
-    
 
 
 if __name__ == "__main__":

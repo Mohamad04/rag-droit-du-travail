@@ -34,10 +34,10 @@ def main() -> None:
     for i in range(1, N_RUNS + 1):
         output_path = (
             run_dir / f"run_{i}.jsonl"
-        )  # eval/runs/run_1.jsonl, puis run_2.jsonl
-        generate_all(questions, output_path)  # générer les réponses
-        report = score(output_path, QUESTIONS_PATH)  # calculer le score
-        runs.append(report["metrics"])  # attention à ce que tu ajoutes ici
+        )
+        generate_all(questions, output_path)  
+        report = score(output_path, QUESTIONS_PATH)  
+        runs.append(report["metrics"])  
 
     print(aggregate(runs))
 

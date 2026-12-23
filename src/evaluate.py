@@ -75,6 +75,5 @@ def main():
         print(f"recall@{k}: {recall:.3f}")
 
 
-
 if __name__ == "__main__":
     main()
