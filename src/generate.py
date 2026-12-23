@@ -71,7 +71,7 @@ def build_user_message(question, context, lang_code):
     )
 
 
-def generate(question):
+def generate(question: str) -> GenerationResult:
     logger.info("Question: %s", question)
 
     # 1. Retrieval
