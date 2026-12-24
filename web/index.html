@@ -120,6 +120,12 @@ async function ask(question) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),
     });
+    if (response.status === 429 || response.status === 422) {
+      $("status").textContent = response.status === 429
+        ? "Trop de questions. Réessayez dans une minute."
+        : "La question doit contenir entre 3 et 500 caractères.";
+      return;
+    }
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     renderAnswer(data.answer);
