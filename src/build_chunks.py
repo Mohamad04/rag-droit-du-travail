@@ -19,7 +19,6 @@ def load_corpus(path):
 
 def chunk_v1(article):
     """One chunk per article. Returns a list of chunk dicts."""
-    # TODO: return a list containing ONE chunk dict:
     # chunk_id, article_id, topic, text
     record_chunk = {
         "chunk_id": f"{article['id']}#0",
@@ -30,9 +29,24 @@ def chunk_v1(article):
     return [record_chunk]
 
 
+def chunk_v2(article):
+    """One chunk per article, with its section path.
+
+    The path separates articles that share a section name, such as
+    "Période d'essai" for open-ended and fixed-term contracts.
+    """
+    record_chunk = {
+        "chunk_id": f"{article['id']}#0",
+        "article_id": article["id"],
+        "topic": article["topic"],
+        "text": f"Article {article['id']} ({article['section']}): {article['text']}",
+    }
+    return [record_chunk]
+
+
 STRATEGIES = {
     "v1": chunk_v1,
-    # "v2": chunk_v2,   # added later
+    "v2": chunk_v2,
 }
 
 
