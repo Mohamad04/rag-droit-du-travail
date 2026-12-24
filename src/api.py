@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+import time
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pathlib import Path
@@ -6,6 +8,7 @@ from pathlib import Path
 from generate import generate, GenerationResult
 from score_generation import extract_citations
 from search import chunk_texts
+from rate_limit import RateLimiter
 
 app = FastAPI(title="RAG Code du travail")
 INDEX_PATH = Path("web/index.html")
@@ -37,8 +40,16 @@ def build_sources(answer: str, retrieved: list[tuple[str, float]]) -> list[Sourc
     return sources
 
 
+ask_limiter = RateLimiter(limit=5, window_seconds=60)
+
+
 @app.post("/ask")
-def ask(request: AskRequest) -> AskResponse:
+def ask(request: AskRequest, http_request: Request) -> AskResponse:
+    visitor = http_request.client.host
+    if not ask_limiter.allow(visitor=visitor, now=time.monotonic()):
+        raise HTTPException(
+            status_code=429, detail="Trop de questions. Réessayez dans une minute."
+        )
     generation_result: GenerationResult = generate(request.question)
     return AskResponse(
         answerable=generation_result.llm_answer.answerable,
