@@ -3,6 +3,8 @@
 Every configuration tested, with the observations made at the time. The current numbers are in the [README](../README.md).
 
 > **Labels changed after these experiments.** q09 was later found to have no answer in the corpus and was relabeled as unanswerable. The tables below use the original 11 scored questions, so they are not directly comparable to the README, which scores 10.
+>
+> **The corpus also grew.** Everything before [From 20 to 457 articles](#from-20-to-457-articles) was measured on 20 articles.
 
 ## Retrieval V1 (baseline)
 
@@ -157,3 +159,58 @@ Prompt v2 adds one sentence to the rule that decides whether a question is answe
 - With v1, the 17 wrong decisions came from q09 (9), q13 (6) and q08 (2).
 - With v2, 9 wrong decisions remain, all on q08: the model now refuses a loosely worded question that `L1221-20` does answer.
 - v2 was kept: for a legal assistant, answering from an article that does not apply is worse than refusing. The cost is a lower share of expected articles cited.
+
+## From 20 to 457 articles
+
+The corpus now covers 17 chapters of the Code du travail (`src/topics.py`). All 457 articles are in force according to the dataset. The same 10 scored questions are used, with their original labels (k = 5).
+
+### Chunking v1 (one chunk per article)
+
+| Setup | Hit@1 | Hit@3 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|-------|----------|-----|
+| e5-small only | 0.60 | 0.70 | 0.70 | 0.65 | 0.650 |
+| + reranker, 10 candidates | 0.50 | 0.80 | 0.90 | 0.80 | 0.642 |
+| + reranker, 30 candidates | 0.30 | 0.70 | 0.80 | 0.70 | 0.492 |
+
+Observations:
+
+- **Retrieval is harder, as expected.** With 20 articles, the reranker reached a recall@5 of 0.95 and an MRR of 0.783. A top 5 covered 25% of that corpus and now covers about 1%.
+- **The new competitors are credible.** q10 (back from maternity leave, asking about paid leave) now attracts the maternity articles, and q08 ("un jour férié ?") attracts `L3133-1`, the article on public holidays.
+- **The two stages succeed on different questions.** Embeddings alone rank q04, q10, q12 and q14 first, but miss q06 and q07. The reranker recovers q06 and q07, but loses the first place on the other four.
+- **More candidates make the reranker worse.** Its scores are low and very close on real-life questions (-0.957, -1.039 and -1.084 for q12), so each additional article is another chance of a wrong order.
+
+### Chunking v2 (article + section path)
+
+Some articles share a section name: "Période d'essai" exists for open-ended contracts (`L1221-20`) and for fixed-term contracts (`L1242-10`). Chunking v2 adds the section path to the text, from the "Titre" level down and without numbering. The higher levels are almost the same for every article.
+
+| Setup (reranker, 10 candidates) | Hit@1 | Hit@3 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|-------|----------|-----|
+| v1 | 0.50 | 0.80 | 0.90 | 0.80 | 0.642 |
+| **v2** | 0.50 | 0.80 | **1.00** | **0.90** | **0.678** |
+
+- **v2 is kept:** every question now has at least one expected article in the top 5.
+- **q08 is found again**, at rank 3, and q12 moves from rank 3 to rank 2.
+- **q04 and q10 each lose one place**, so the gain is not uniform.
+
+### Number of candidates, again
+
+The reranker reads a different text with v2, so the earlier conclusion had to be checked again.
+
+| Candidates | Hit@5 | Recall@5 | MRR | `L1225-35` found | Search time |
+|------------|-------|----------|-----|------------------|-------------|
+| **10** | **1.00** | **0.90** | **0.678** | no | 0.6 s |
+| 20 | 0.80 | 0.70 | 0.517 | no | 1.7 s |
+| 30 | 0.80 | 0.70 | 0.508 | no | 2.7 s |
+| 50 | 0.80 | 0.70 | 0.500 | yes | 4.2 s |
+
+`L1225-35` answers an extra question, not included in the scores: "Je viens d'être père, à combien de jours de congé ai-je droit ?". The times are for this single question, on a laptop.
+
+- **The section path does not fix the noise:** results already drop with 20 candidates.
+- **The embedding search is the weak stage for this question.** It ranks `L1225-35` 36th, behind adoption and maternity articles. With 50 candidates, the reranker does place it in the top 5.
+- **Better candidates are needed, not more.** Next test: hybrid search. "Père" is rare in the corpus, so an exact-word search such as BM25 should help this article enter the top 10.
+
+### Limits of these measures
+
+- With 10 questions, one question moves hit rates by 10 points.
+- The labels were written for 20 articles. Some questions labeled as unanswerable now have an answer (q02, on maximum weekly working hours, is answered by `L3121-20`), and other questions may have new valid articles.
+- At least three articles exceed the 512 tokens read by the embedding model: `L3132-25-3`, `L1242-2` and `L1222-9`. The end of their text is not searchable yet.
