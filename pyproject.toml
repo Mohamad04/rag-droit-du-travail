@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.14.3",
     "python-dotenv>=1.2.4",
     "sentence-transformers>=6.2.0",
+    "torch"
 ]
 
 [project.scripts]
@@ -36,3 +37,11 @@ src = ["src"]
 
 [tool.ruff.lint]
 extend-select = ["I"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
