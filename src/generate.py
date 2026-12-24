@@ -6,6 +6,7 @@ import pycountry
 from langdetect import DetectorFactory, LangDetectException, detect
 from openai import OpenAI
 
+from rewrite import rewrite_question
 from schemas import LLMAnswer
 from search import chunk_texts, search
 
@@ -74,7 +75,10 @@ def build_user_message(question, context, lang_code):
 def generate(question: str) -> GenerationResult:
     logger.info("Question: %s", question)
 
-    results = search(question=question, use_reranker=True)
+    # Search with legal terms, but answer the question as it was asked
+    search_question = rewrite_question(question)
+    logger.debug("Rewritten question: %s", search_question)
+    results = search(question=search_question, use_reranker=True)
     logger.debug("Retrieved %d chunks:", len(results))
     for rank, (chunk_id, score) in enumerate(results, start=1):
         logger.debug("  %d. %s (score %.3f)", rank, chunk_id, score)

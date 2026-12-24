@@ -44,7 +44,7 @@ def rank_chunks(scores):
     return [chunk_ids[i] for i in np.argsort(scores)[::-1]]
 
 
-def search(question, k=5, use_reranker=True, n_candidates=10, hybrid=True):
+def search(question, k=5, use_reranker=True, n_candidates=10, hybrid=False):
     query_vector = model.encode(f"query: {question}", normalize_embeddings=True)
     vector_scores = embeddings @ query_vector
     ranking = rank_chunks(vector_scores)
