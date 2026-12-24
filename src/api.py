@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pathlib import Path
 
 from generate import generate, GenerationResult
@@ -17,7 +17,7 @@ class Source(BaseModel):
 
 
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=3, max_length=500)
 
 
 class AskResponse(BaseModel):
