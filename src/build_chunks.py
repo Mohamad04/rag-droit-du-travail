@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 CORPUS_PATH = Path("data/corpus.jsonl")
-OUT_PATH = Path("data/chunks,jsonl")
+OUT_PATH = Path("data/chunks.jsonl")
 
 
 def load_corpus(path):
@@ -38,7 +38,6 @@ STRATEGIES = {
 
 def write_chunks(chunks, path):
     """Write the chunks to a JSONL file."""
-    # TODO: open once, json.dumps each chunk with ensure_ascii=False
     with open(path, "w", encoding="utf-8") as out:
         out.writelines(json.dumps(chunk, ensure_ascii=False) + "\n" for chunk in chunks)
 
