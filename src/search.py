@@ -5,6 +5,8 @@ from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from build_chunks import load_corpus
 from build_index import CHUNK_IDS_PATH, CHUNKS_PATH, EMBEDDINGS_PATH, MODEL_NAME
+from bm25 import BM25
+from fusion import reciprocal_rank_fusion
 
 
 def load_index(path):
@@ -21,6 +23,7 @@ model = SentenceTransformer(MODEL_NAME)
 embeddings = load_index(EMBEDDINGS_PATH)
 chunk_ids = load_chunk_ids(CHUNK_IDS_PATH)
 chunk_texts = {c["chunk_id"]: c["text"] for c in load_corpus(CHUNKS_PATH)}
+keyword_index = BM25([chunk_texts[chunk_id] for chunk_id in chunk_ids])
 
 RERANK_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 reranker = CrossEncoder(RERANK_MODEL)
@@ -36,16 +39,25 @@ def rerank_candidates(question, candidate_ids, k):
     return [(chunk_id, float(score)) for chunk_id, score in ranked[:k]]
 
 
-def search(question, k=5, use_reranker=True, n_candidates=10):
+def rank_chunks(scores):
+    """Chunk ids, from the highest score to the lowest."""
+    return [chunk_ids[i] for i in np.argsort(scores)[::-1]]
+
+
+def search(question, k=5, use_reranker=True, n_candidates=10, hybrid=True):
     query_vector = model.encode(f"query: {question}", normalize_embeddings=True)
-    scores = embeddings @ query_vector
-    top_n = np.argsort(scores)[::-1][:n_candidates]
-    results = [(chunk_ids[i], float(scores[i])) for i in top_n]
+    vector_scores = embeddings @ query_vector
+    ranking = rank_chunks(vector_scores)
+    if hybrid:
+        keyword_ranking = rank_chunks(keyword_index.scores(question))
+        ranking = reciprocal_rank_fusion([ranking, keyword_ranking])
 
+    candidate_ids = ranking[:n_candidates]
     if not use_reranker:
-        return results[:k]
-
-    candidate_ids = [chunk_id for chunk_id, _ in results]
+        similarity = dict(zip(chunk_ids, vector_scores))
+        return [
+            (chunk_id, float(similarity[chunk_id])) for chunk_id in candidate_ids[:k]
+        ]
     return rerank_candidates(question, candidate_ids, k)
 
 
