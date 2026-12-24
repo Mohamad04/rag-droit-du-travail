@@ -24,7 +24,7 @@ GENERATIONS_PATH = Path("eval/generations.jsonl")
 
 
 def extract_citations(answer: str) -> list[str]:
-    items = re.findall(r"\[(L\d{4}-\d+)\]", answer)
+    items = re.findall(r"\[(L\d{4}-\d+(?:-\d+)*)\]", answer)
     return list(dict.fromkeys(items))
 
 
