@@ -4,6 +4,7 @@ from pathlib import Path
 from datasets import load_dataset
 
 from topics import TOPICS
+from sections import section_path
 
 ds = load_dataset("louisbrulenaudet/code-travail", split="train")
 print(ds)
@@ -25,11 +26,13 @@ for row in ds:
 
     if article_id in found:
         raise ValueError(f"Duplicate row for {article_id}: {row['ref']}")
-    text = f"Article {article_id} - Code du travail\n{row['texte']}"
+    section = section_path(row["fullSectionsTitre"])
+    text = f"Article {article_id} - {section}\n{row['texte']}"
     (out_dir / f"{article_id}.txt").write_text(text, encoding="utf-8")
     found.add(article_id)
 
 print(f"Saved {len(found)} articles")
 
+# A typo in TOPICS would silently drop a whole chapter
 found_chapters = {article_id.split("-")[0] for article_id in found}
 print("Chapters without articles:", sorted(set(TOPICS) - found_chapters))

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from build_chunks import load_corpus
-from build_index import CHUNKS_PATH
+from build_index import CHUNKS_PATH, STRATEGY
 from search import search
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
@@ -77,3 +77,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    print(
+        f"Chunks: {STRATEGY}, reranker: {USE_RERANKER}, candidates: {N_CANDIDATES}, k: {K}"
+    )
