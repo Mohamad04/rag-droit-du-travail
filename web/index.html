@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions sur le Code du travail</title>
+<style>
+  :root { --ink:#17233b; --muted:#5a6579; --line:#d5dbe5; --bg:#f6f8fb; --card:#fff; --main:#1f4e8c; --tint:#e6eef9; --warn:#7a4b00; --warnbg:#fdf1dc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e8ecf4; --muted:#a3aec0; --line:#33405a; --bg:#111827; --card:#1a2436; --main:#8db8f0; --tint:#22344f; --warn:#f3cd8a; --warnbg:#3a2d15; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:48px 20px; }
+  h1 { font-size:28px; line-height:1.25; margin:0 0 8px; }
+  p { margin:0 0 16px; }
+  .muted { color:var(--muted); }
+  textarea { width:100%; min-height:88px; padding:12px; font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; resize:vertical; }
+  button { font:inherit; cursor:pointer; }
+  .send { margin-top:8px; padding:10px 20px; border:0; border-radius:8px; background:var(--main); color:var(--bg); font-weight:600; }
+  .send:disabled { opacity:.6; cursor:wait; }
+  .examples { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0 32px; }
+  .examples button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:none; color:inherit; font-size:14px; text-align:left; }
+  :focus-visible { outline:3px solid var(--main); outline-offset:2px; }
+  #answer { white-space:pre-wrap; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:20px; }
+  #answer.refusal { background:var(--warnbg); color:var(--warn); border-color:transparent; }
+  .cite { border:0; border-radius:4px; padding:0 6px; background:var(--tint); color:var(--main); font-size:14px; }
+  h2 { font-size:18px; margin:28px 0 8px; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
+  summary { padding:12px 16px; cursor:pointer; font-weight:600; }
+  details p { padding:0 16px 16px; margin:0; }
+  footer { margin-top:48px; font-size:14px; }
+  a { color:var(--main); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Questions sur le Code du travail</h1>
+  <p class="muted">Les réponses viennent uniquement des articles de loi cités. Si la loi disponible ne répond pas, le système le dit.</p>
+
+  <form id="form">
+    <label for="question">Votre question</label>
+    <textarea id="question" maxlength="500" required></textarea>
+    <button class="send" id="send">Poser la question</button>
+  </form>
+
+  <div class="examples" id="examples">
+    <button type="button">Combien de jours de congés payés par mois de travail ?</button>
+    <button type="button">How long can a trial period last for a manager?</button>
+    <button type="button">Quel est le montant du SMIC ?</button>
+  </div>
+
+  <div aria-live="polite">
+    <p id="status" class="muted"></p>
+    <div id="answer" hidden></div>
+  </div>
+  <section id="sources" hidden>
+    <h2>Articles cités</h2>
+    <div id="list"></div>
+  </section>
+
+  <footer class="muted">
+    Projet étudiant, sans valeur de conseil juridique. Corpus actuel : période d'essai et congés payés.
+    <a href="https://github.com/Mohamad04/rag-droit-du-travail">Code source</a>
+  </footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Built with text nodes, never innerHTML: the answer comes from an LLM.
+function renderAnswer(text) {
+  $("answer").replaceChildren();
+  for (const part of text.split(/(\[L[\d-]+\]|\*\*[^*]+\*\*)/)) {
+    if (/^\[L[\d-]+\]$/.test(part)) {
+      const id = part.slice(1, -1);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "cite";
+      button.textContent = id;
+      button.onclick = () => {
+        const source = $("source-" + id);
+        if (!source) return;
+        source.open = true;
+        source.scrollIntoView({ block: "center" });
+      };
+      $("answer").append(button);
+    } else if (part.startsWith("**") && part.length > 4) {
+      const strong = document.createElement("strong");
+      strong.textContent = part.slice(2, -2);
+      $("answer").append(strong);
+    } else {
+      $("answer").append(part);
+    }
+  }
+}
+
+function renderSources(sources) {
+  $("list").replaceChildren();
+  for (const { article_id, text } of sources) {
+    const details = document.createElement("details");
+    details.id = "source-" + article_id;
+    const summary = document.createElement("summary");
+    summary.textContent = "Article " + article_id;
+    const p = document.createElement("p");
+    p.textContent = text;
+    details.append(summary, p);
+    $("list").append(details);
+  }
+  $("sources").hidden = sources.length === 0;
+}
+
+async function ask(question) {
+  $("send").disabled = true;
+  $("answer").hidden = true;
+  $("sources").hidden = true;
+  $("status").textContent = "Recherche dans les articles…";
+  try {
+    const response = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    renderAnswer(data.answer);
+    $("answer").classList.toggle("refusal", !data.answerable);
+    $("answer").hidden = false;
+    renderSources(data.sources);
+    $("status").textContent = "";
+  } catch (error) {
+    console.error(error);
+    $("status").textContent = "La réponse n'a pas pu être générée. Réessayez dans un instant.";
+  } finally {
+    $("send").disabled = false;
+  }
+}
+
+$("form").onsubmit = (event) => {
+  event.preventDefault();
+  const question = $("question").value.trim();
+  if (question) ask(question);
+};
+$("examples").onclick = (event) => {
+  if (event.target.tagName !== "BUTTON" || $("send").disabled) return;
+  $("question").value = event.target.textContent;
+  ask(event.target.textContent);
+};
+</script>
+</body>
+</html>

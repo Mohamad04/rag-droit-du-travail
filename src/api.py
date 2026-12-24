@@ -1,11 +1,14 @@
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from pathlib import Path
 
 from generate import generate, GenerationResult
 from score_generation import extract_citations
 from search import chunk_texts
 
 app = FastAPI(title="RAG Code du travail")
+INDEX_PATH = Path("web/index.html")
 
 
 class Source(BaseModel):
@@ -45,3 +48,8 @@ def ask(request: AskRequest) -> AskResponse:
             retrieved=generation_result.retrieved,
         ),
     )
+
+
+@app.get("/")
+def page_web() -> FileResponse:
+    return FileResponse(INDEX_PATH)
