@@ -1,10 +1,7 @@
 import json
 from pathlib import Path
 
-TOPIC = {
-    "L1221": "periode_essai",
-    "L3141": "conges_payes",
-}
+from topics import TOPICS
 
 raw_dir = Path("data/raw")
 output_path = Path("data/corpus.jsonl")
@@ -16,13 +13,13 @@ with open(output_path, "w", encoding="utf-8") as out:
 
         article_id = path.stem
         prefix = article_id.split("-")[0]
-        if prefix not in TOPIC:
+        if prefix not in TOPICS:
             raise ValueError(f"No topic defined for article {article_id}")
 
         record = {
             "id": article_id,
             "code": "Code du travail",
-            "topic": TOPIC[prefix],
+            "topic": TOPICS[prefix],
             "text": text,
         }
         out.write(json.dumps(record, ensure_ascii=False) + "\n")
