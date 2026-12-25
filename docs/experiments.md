@@ -214,3 +214,89 @@ The reranker reads a different text with v2, so the earlier conclusion had to be
 - With 10 questions, one question moves hit rates by 10 points.
 - The labels were written for 20 articles. Some questions labeled as unanswerable now have an answer (q02, on maximum weekly working hours, is answered by `L3121-20`), and other questions may have new valid articles.
 - At least three articles exceed the 512 tokens read by the embedding model: `L3132-25-3`, `L1242-2` and `L1222-9`. The end of their text is not searchable yet.
+
+## Hybrid search (BM25 + embeddings)
+
+BM25 is implemented in `src/bm25.py` and merged with the embedding ranking by reciprocal rank fusion (`src/fusion.py`, k = 60). Fusion uses positions only, since cosine similarities and BM25 scores are not on the same scale.
+
+BM25 finds what the embeddings miss: `L1225-35` moves from rank 36 to rank 1 for "Je viens d'être père…", because "père" appears in only two articles. It also fails where they succeed: for q01 ("cadre en CDI… me tester"), the right article is 1st with the embeddings and 340th with BM25, since the law says "cadres" and "période d'essai".
+
+Results on the 10 original questions (chunking v2, 10 candidates):
+
+| Setup | Hit@1 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|----------|-----|
+| Embeddings only | **0.70** | 0.90 | 0.85 | **0.770** |
+| + reranker | 0.50 | **1.00** | **0.90** | 0.678 |
+| Hybrid | 0.30 | 0.90 | 0.85 | 0.490 |
+| Hybrid + reranker | 0.20 | 0.90 | 0.80 | 0.478 |
+
+- **Fusion punishes articles found by only one method.** With k = 60, being 1st and 340th scores the same as being 46th in both lists. q01 left the top 5 for this reason.
+- **Chunking v2 helped the embeddings most:** without reranker, recall@5 went from 0.65 to 0.85.
+- **Ten questions cannot separate these setups.** The gap between 0.85 and 0.90 is half a question, so the evaluation set was extended before testing anything else.
+
+## A larger evaluation set
+
+- **Relabeled:** q02, q13 and q15 have an answer in the 457 articles. q09 and q11 still have none.
+- **Added:** 15 questions (q16 to q30) on resignation, fixed-term contracts, overtime, Sunday work, pregnancy, unfitness and harassment. One comes from a real conversation, some are reworded from situations found on public forums, and the others were written to cover missing topics. They were prepared with an AI assistant.
+- **Total:** 30 questions, 25 with an answer and 5 without.
+
+| Setup (25 questions) | Hit@1 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|----------|-----|
+| Embeddings only | **0.40** | 0.60 | 0.58 | 0.469 |
+| + reranker | 0.36 | 0.72 | 0.65 | **0.488** |
+| Hybrid | 0.16 | 0.64 | 0.62 | 0.333 |
+| Hybrid + reranker | 0.28 | **0.76** | **0.67** | 0.481 |
+
+- **The earlier scores were optimistic.** Recall@5 for the same system goes from 0.90 on 10 questions to 0.65 on 25. The system did not change, the measure did.
+- **Hybrid search is no longer clearly worse.** With the reranker, it is one question ahead on hit@5.
+- **More than one question in four finds no expected article.** The common cause is vocabulary: "virer", "bosser" and "patron", or "father" in English, share no word with the law.
+
+## Question rewriting
+
+`src/rewrite.py` asks an LLM to rewrite the question in one French sentence with the vocabulary of the Code du travail, without answering it, citing an article or adding information. The search uses the rewritten question. The answer still uses the original one, which keeps the language and any detail lost in the rewriting.
+
+### A first run that was too good
+
+The first run gave a hit@1 of 0.76 and an MRR of 0.803 with the reranker. Three new runs gave a hit@1 of 0.52, 0.44 and 0.44. The prompt had also changed slightly in between, with a rule to keep figures and durations, so luck and the prompt cannot be separated. Only averages are used from here on.
+
+| Setup (25 questions, reranker) | Hit@1 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|----------|-----|
+| Original question | 0.36 | 0.72 | 0.65 | 0.488 |
+| **1 rewrite** (mean of 12 rewrites) | **0.52** | **0.83** | **0.78** | **0.628** |
+
+- **Rewriting helps, less than the first run suggested.**
+- **Results depend on the draw:** the expected article of q28 was not found, then 5th, then not found.
+- **A rewrite can change the meaning:** q08 ("c'est un jour férié ?") once became "la période d'essai est-elle suspendue ou prolongée en cas de jour férié ?".
+
+### Several rewrites, merged
+
+Each question is searched with several versions, and the reranked lists (top 10 each) are merged with reciprocal rank fusion. Mean of 3 runs, with 3 rewrites per question and per run:
+
+| Setup (25 questions, reranker) | Hit@1 | Hit@5 | Recall@5 | MRR |
+|-------|-------|-------|----------|-----|
+| 1 rewrite | 0.53 | 0.83 | 0.78 | 0.639 |
+| 3 rewrites merged | **0.56** | 0.87 | 0.81 | **0.667** |
+| **Original + 3 rewrites merged** | 0.48 | **0.91** | **0.84** | 0.641 |
+
+- **Original + 3 rewrites is chosen.** Its recall@5 beats a single rewrite in each of the three runs (0.87 / 0.80, 0.81 / 0.78, 0.85 / 0.75). The LLM reads the five articles, so a missing article costs more than a badly ranked one.
+- **Hit@1 is lower**, because fusion favors articles that are average in every list over one that is first in a single list.
+- **Without the reranker**, one rewrite gives a recall@5 of 0.74 and an MRR of 0.618, so the reranker still helps, but less than with the original questions.
+- **Not in the app yet.** The three rewrites should come from a single LLM call, and this has to be measured too, with the search time.
+
+## Generation on 457 articles
+
+Prompt v2 with one rewrite per question, on the 30 questions, 10 runs (300 answers, `eval/runs/corpus457_prompt_v2`).
+
+| Metric | 20 articles, 15 questions | 457 articles, 30 questions |
+|--------|---------------------------|----------------------------|
+| Correct answer/refuse decision | 94% ± 2 | **90% ± 4** |
+| Expected articles cited | 84% ± 3 | **72% ± 5** |
+| Invented citations | 0 | **0** |
+
+The two columns are not the same exam: both the corpus and the questions changed.
+
+- **One label was corrected after reading the answers.** q16 ("Pour prendre un congé, c'est quoi la durée min pour notifié l'employeur ?") was labeled as unanswerable, and the system answered it in all 10 runs. It gives the real notice periods for two specific types of leave (`L1225-63`, `L1225-50`) and says that no general period exists, which is a valid answer to the question as written. With the original label, the scores were 86% ± 4 and 70% ± 5. The answers were not generated again.
+- **Unjustified refusals are the main error:** 25 of the 31 wrong decisions, mostly q08 (7), q14 (6) and q15 (4).
+- **Answering instead of refusing: 6 cases**, q09 (4) and q23 (2). In the q09 answer that was read, the text says that the articles do not settle the question, although `answerable` is true.
+- **The search causes most missing articles.** With the original labels, 82 of the 97 missed articles were not retrieved, and 15 were retrieved but not cited.
+- **Questions that need two articles are the clearest weakness.** For q12, the rule on dependent children (`L3141-8`) is found but the general rule (`L3141-3`) is missing in all 10 runs. q14 and q20 show the same pattern. A single search is not enough, which is the main argument for testing an agent.
