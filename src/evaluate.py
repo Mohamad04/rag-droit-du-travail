@@ -3,9 +3,11 @@ from pathlib import Path
 from build_chunks import load_corpus
 from build_index import CHUNKS_PATH, STRATEGY
 from search import search
+from rewrite import rewrite_question
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
 USE_RERANKER = True
+USE_REWRITING = True
 N_CANDIDATES = 10
 
 K = 5
@@ -35,11 +37,15 @@ def recall_at_k(retrieved_articles, expected_articles, k):
 
 
 def main():
-    print(f"Reranker: {USE_RERANKER}, candidates: {N_CANDIDATES}, k: {K}")
+    print(
+        f"Rewriting: {USE_REWRITING}, reranker: {USE_RERANKER}, "
+        f"candidates: {N_CANDIDATES}, k: {K}"
+    )
     chunk_to_article = {
         c["chunk_id"]: c["article_id"] for c in load_corpus(CHUNKS_PATH)
     }
     questions = [q for q in load_corpus(QUESTIONS_PATH) if q["expected_articles"]]
+    print(f"{len(questions)} scored questions")
 
     ranks = []
     recalls = {
@@ -48,8 +54,11 @@ def main():
         5: [],
     }
     for q in questions:
+        question = q["question"]
+        if USE_REWRITING:
+            question = rewrite_question(question)
         results = search(
-            q["question"], k=K, use_reranker=USE_RERANKER, n_candidates=N_CANDIDATES
+            question, k=K, use_reranker=USE_RERANKER, n_candidates=N_CANDIDATES
         )
         retrieved_articles = [chunk_to_article[chunk_id] for chunk_id, _ in results]
         rank = first_hit_rank(retrieved_articles, q["expected_articles"])
@@ -60,6 +69,7 @@ def main():
             )
         if rank != 1:
             print(f"\n{q['id']}: {q['question']}")
+            print(f"  searched: {question}")
             print(f"  expected {q['expected_articles']}, got rank {rank}")
             for i, (chunk_id, score) in enumerate(results, start=1):
                 print(f"  {i}. {chunk_to_article[chunk_id]}  ({score:.3f})")
