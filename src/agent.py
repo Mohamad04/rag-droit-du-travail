@@ -5,6 +5,7 @@ from openai import OpenAI
 
 from generate import build_context, SYSTEM_PROMPT
 from search import search
+from schemas import LLMAnswer
 
 dotenv.load_dotenv()
 client = OpenAI()
@@ -23,42 +24,52 @@ SEARCH_TOOL = {
     "type": "function",
     "function": {
         "name": "search_articles",
+        "strict": True,
         "description": "Recherche des articles du Code du travail par leur sens. "
-                        "À utiliser toujours avant de répondre, puis de nouveau, avec une autre requête, "
-                        "s'il manque une partie de la réponse.",
+        "À utiliser toujours avant de répondre, puis de nouveau, avec une autre requête, "
+        "s'il manque une partie de la réponse.",
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Requête en termes juridiques"}, 
+                "query": {
+                    "type": "string",
+                    "description": "Requête en termes juridiques",
+                },
             },
             "required": ["query"],
+            "additionalProperties": False,
         },
     },
 }
+
 
 def search_articles(query):
     results = search(question=query, use_reranker=True)
     print("   Trouvés :", [chunk_id for chunk_id, _ in results])
     return build_context(results)
 
-MAX_STEPS = 5
+
+MAX_STEPS = 1
 
 
 def run_agent(question):
     messages = [
-    {"role": "system", "content": SYSTEM_PROMPT + AGENT_RULES},
-    {"role": "user", "content": question},
-]
+        {"role": "system", "content": SYSTEM_PROMPT + AGENT_RULES},
+        {"role": "user", "content": question},
+    ]
 
     for step in range(MAX_STEPS):
-        response = client.chat.completions.create(
-            model=MODEL, messages=messages, tools=[SEARCH_TOOL]
+        response = client.chat.completions.parse(
+            model=MODEL,
+            messages=messages,
+            tools=[SEARCH_TOOL],
+            response_format=LLMAnswer,
         )
         message = response.choices[0].message
         messages.append(message)
 
-        if not message.tool_calls:             # 1. comment sait-on qu'il a fini ?
-            return message.content      # 2. que renvoie-t-on ?
+        if not message.tool_calls:
+            return message.parsed
 
         for tool_call in message.tool_calls:
             args = json.loads(tool_call.function.arguments)
@@ -69,10 +80,14 @@ def run_agent(question):
             )
 
     # Limite atteinte : on l'oblige à répondre, sans outil
-    response = client.chat.completions.create(
-        model=MODEL, messages=messages, tools=[SEARCH_TOOL], tool_choice="none"  # 3.
+    response = client.chat.completions.parse(
+        model=MODEL,
+        messages=messages,
+        tools=[SEARCH_TOOL],
+        tool_choice="none",
+        response_format=LLMAnswer,
     )
-    return response.choices[0].message.content
+    return response.choices[0].message.parsed
 
 
 if __name__ == "__main__":
