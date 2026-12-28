@@ -5,13 +5,14 @@ from openai import OpenAI
 
 from generate import build_context, SYSTEM_PROMPT
 from search import search
-from schemas import LLMAnswer
+from schemas import AgentAnswer
 
 dotenv.load_dotenv()
 client = OpenAI()
 
 AGENT_RULES = """
 Tu disposes d'un outil de recherche. Voici comment l'utiliser :
+- Dans missing_parts, liste les parties de la question qu'aucun article trouvé ne couvre. N'y mets pas ce que le Code du travail ne peut pas contenir, comme les accords propres à l'entreprise. Laisse la liste vide si tout est couvert.
 - Cherche toujours au moins une fois avant de répondre, même si tu penses connaître la réponse.
 - Après chaque recherche, vérifie chaque partie de la question. Si une partie n'est couverte par aucun article trouvé, cherche de nouveau avec une requête différente.
 - Dans une requête, décris ce que tu cherches. N'y mets jamais un chiffre, une durée ou un numéro d'article qui ne vient ni de la question ni d'un article déjà trouvé.
@@ -31,25 +32,29 @@ SEARCH_TOOL = {
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Requête en termes juridiques",
+                "queries": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Une requête courte par partie de la question. "
+                    "Chaque requête contient une seule idée, en termes juridiques.",
                 },
             },
-            "required": ["query"],
+            "required": ["queries"],
             "additionalProperties": False,
         },
     },
 }
 
 
-def search_articles(query):
-    results = search(question=query, use_reranker=True)
-    print("   Trouvés :", [chunk_id for chunk_id, _ in results])
-    return build_context(results)
+def search_articles(queries):
+    found = {}
+    for query in queries:
+        results = search(question=query, use_reranker=True)
+        print("  ", query, "→", [chunk_id for chunk_id, _ in results])
+        found.update(results)
+    return build_context(found.items())
 
-
-MAX_STEPS = 1
+MAX_STEPS = 5
 
 
 def run_agent(question):
@@ -63,13 +68,25 @@ def run_agent(question):
             model=MODEL,
             messages=messages,
             tools=[SEARCH_TOOL],
-            response_format=LLMAnswer,
+            response_format=AgentAnswer,
         )
         message = response.choices[0].message
-        messages.append(message)
+        messages.append(message.model_dump(exclude={"parsed"}, exclude_none=True))
 
         if not message.tool_calls:
-            return message.parsed
+            answer = message.parsed
+            if not answer.missing_parts:                      
+                return answer.result
+            print(f"Étape {step + 1}, il manque :", answer.missing_parts)
+            messages.append(
+                {
+                    "role": "user",        
+                    "content": "Il manque encore : "
+                    + " ; ".join(answer.missing_parts)
+                    + ". Cherche ces parties avec l'outil avant de répondre.",
+                }
+            )
+            continue                           
 
         for tool_call in message.tool_calls:
             args = json.loads(tool_call.function.arguments)
@@ -85,9 +102,9 @@ def run_agent(question):
         messages=messages,
         tools=[SEARCH_TOOL],
         tool_choice="none",
-        response_format=LLMAnswer,
+        response_format=AgentAnswer,
     )
-    return response.choices[0].message.parsed
+    return response.choices[0].message.parsed.result
 
 
 if __name__ == "__main__":
