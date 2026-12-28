@@ -3,8 +3,10 @@ import argparse
 from statistics import mean, stdev
 from pathlib import Path
 
+from agent import run_agent
 from build_chunks import load_corpus
 from evaluate_generation import QUESTIONS_PATH, generate_all
+from generate import generate
 from score_generation import score
 
 N_RUNS = 10
@@ -25,15 +27,18 @@ def aggregate(runs: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
+    parser.add_argument("--agent", action="store_true")
+    parser.add_argument("--runs", type=int, default=N_RUNS)
     args = parser.parse_args()
     run_dir = RUNS_DIR / args.name
     run_dir.mkdir(parents=True, exist_ok=False)
     questions = load_corpus(QUESTIONS_PATH)
+    answer = run_agent if args.agent else generate
 
     runs = []
-    for i in range(1, N_RUNS + 1):
+    for i in range(1, args.runs + 1):
         output_path = run_dir / f"run_{i}.jsonl"
-        generate_all(questions, output_path)
+        generate_all(questions, output_path, answer)
         report = score(output_path, QUESTIONS_PATH)
         runs.append(report["metrics"])
 

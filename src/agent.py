@@ -3,7 +3,7 @@ import json
 import dotenv
 from openai import OpenAI
 
-from generate import build_context, SYSTEM_PROMPT
+from generate import build_context, SYSTEM_PROMPT, GenerationResult
 from search import search
 from schemas import AgentAnswer
 
@@ -52,7 +52,7 @@ def search_articles(queries):
         results = search(question=query, use_reranker=True)
         print("  ", query, "→", [chunk_id for chunk_id, _ in results])
         found.update(results)
-    return build_context(found.items())
+    return found
 
 MAX_STEPS = 5
 
@@ -62,7 +62,7 @@ def run_agent(question):
         {"role": "system", "content": SYSTEM_PROMPT + AGENT_RULES},
         {"role": "user", "content": question},
     ]
-
+    retrieved = {}
     for step in range(MAX_STEPS):
         response = client.chat.completions.parse(
             model=MODEL,
@@ -76,7 +76,7 @@ def run_agent(question):
         if not message.tool_calls:
             answer = message.parsed
             if not answer.missing_parts:                      
-                return answer.result
+                return GenerationResult(answer.result, list(retrieved.items()))
             print(f"Étape {step + 1}, il manque :", answer.missing_parts)
             messages.append(
                 {
@@ -90,10 +90,14 @@ def run_agent(question):
 
         for tool_call in message.tool_calls:
             args = json.loads(tool_call.function.arguments)
-            print(f"Étape {step + 1}, recherche :", args)
-            result = search_articles(**args)
+            found = search_articles(**args)
+            retrieved.update(found)
             messages.append(
-                {"role": "tool", "tool_call_id": tool_call.id, "content": result}
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": build_context(found.items()),
+                }
             )
 
     # Limite atteinte : on l'oblige à répondre, sans outil
@@ -104,7 +108,7 @@ def run_agent(question):
         tool_choice="none",
         response_format=AgentAnswer,
     )
-    return response.choices[0].message.parsed.result
+    return GenerationResult(response.choices[0].message.parsed.result, list(retrieved.items()))
 
 
 if __name__ == "__main__":

@@ -11,11 +11,11 @@ QUESTIONS_PATH = Path("eval/questions.jsonl")
 GENERATIONS_PATH = Path("eval/generations.jsonl")
 
 
-def generate_all(questions: list[dict], output_path: Path) -> None:
+def generate_all(questions: list[dict], output_path: Path, answer=generate) -> None:
     with open(output_path, "w", encoding="utf-8") as f:
         for i, q in enumerate(questions, start=1):
             try:
-                result = generate(question=q["question"])
+                result = answer(q["question"])
             except Exception:
                 logger.exception("Generation failed for %s", q["id"])
                 continue
