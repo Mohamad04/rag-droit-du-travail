@@ -29,17 +29,18 @@ def main() -> None:
     parser.add_argument("--name", required=True)
     parser.add_argument("--agent", action="store_true")
     parser.add_argument("--runs", type=int, default=N_RUNS)
+    parser.add_argument("--questions", type=Path, default= QUESTIONS_PATH)
     args = parser.parse_args()
     run_dir = RUNS_DIR / args.name
     run_dir.mkdir(parents=True, exist_ok=False)
-    questions = load_corpus(QUESTIONS_PATH)
+    questions = load_corpus(args.questions)
     answer = run_agent if args.agent else generate
 
     runs = []
     for i in range(1, args.runs + 1):
         output_path = run_dir / f"run_{i}.jsonl"
         generate_all(questions, output_path, answer)
-        report = score(output_path, QUESTIONS_PATH)
+        report = score(output_path, args.questions)
         runs.append(report["metrics"])
 
     print(aggregate(runs))
