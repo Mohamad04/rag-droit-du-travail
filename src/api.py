@@ -4,11 +4,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pathlib import Path
+from typing import Literal
 
 from generate import generate, GenerationResult
 from score_generation import extract_citations
 from search import chunk_texts
 from rate_limit import RateLimiter
+from agent import run_agent
 
 app = FastAPI(title="RAG Code du travail")
 INDEX_PATH = Path("web/index.html")
@@ -21,6 +23,7 @@ class Source(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
+    mode: Literal["rag", "agent"] = "rag"
 
 
 class AskResponse(BaseModel):
@@ -50,7 +53,7 @@ def ask(request: AskRequest, http_request: Request) -> AskResponse:
         raise HTTPException(
             status_code=429, detail="Trop de questions. Réessayez dans une minute."
         )
-    generation_result: GenerationResult = generate(request.question)
+    generation_result: GenerationResult = run_agent(request.question) if request.mode == "agent" else generate(request.question)
     return AskResponse(
         answerable=generation_result.llm_answer.answerable,
         answer=generation_result.llm_answer.answer,
