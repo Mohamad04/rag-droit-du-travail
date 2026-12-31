@@ -32,6 +32,23 @@ Most missing articles are lost by the search, not by the LLM: 82 of 97 were neve
 
 The tested alternatives, the failures and the reasons behind each choice are in the [experiment log](docs/experiments.md).
 
+### Fixed RAG vs agent on a held-out test set
+
+60 new questions, never used to tune the system: 30 answerable, 30 that must be refused. Mean of 3 runs.
+
+| | RAG | Agent |
+|---|---|---|
+| Correct answer/refuse decision | 88% | **91%** |
+| - answerable questions | 91% | **100%** |
+| - questions to refuse | **84%** | 82% |
+| Expected articles cited | 77% | **93%** |
+| Invented citations | 0 | 0 |
+| Time per question | **~5 s** | ~8 s |
+
+The agent finds the right articles more often because it can search several times. It does not refuse better: both systems still answer some questions that the corpus only partly covers.
+
+Limits: with 60 questions, the 3-point gap in decisions is within the margin of error. The agent also reads more articles than the RAG, so part of its gain may come from that. Most questions were drafted with an LLM and only partly checked by hand.
+
 ## How it works
 
 ```mermaid
