@@ -1,3 +1,5 @@
+import argparse
+
 from pathlib import Path
 
 from build_chunks import load_corpus
@@ -6,8 +8,8 @@ from search import search
 from rewrite import rewrite_question
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
-USE_RERANKER = True
-USE_REWRITING = True
+USE_RERANKER = False
+USE_REWRITING = False
 N_CANDIDATES = 10
 
 K = 5
@@ -37,6 +39,9 @@ def recall_at_k(retrieved_articles, expected_articles, k):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--questions",type=Path,default=QUESTIONS_PATH)
+    args = parser.parse_args()
     print(
         f"Rewriting: {USE_REWRITING}, reranker: {USE_RERANKER}, "
         f"candidates: {N_CANDIDATES}, k: {K}"
@@ -44,7 +49,7 @@ def main():
     chunk_to_article = {
         c["chunk_id"]: c["article_id"] for c in load_corpus(CHUNKS_PATH)
     }
-    questions = [q for q in load_corpus(QUESTIONS_PATH) if q["expected_articles"]]
+    questions = [q for q in load_corpus(args.questions) if q["expected_articles"]]
     print(f"{len(questions)} scored questions")
 
     ranks = []
