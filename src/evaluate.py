@@ -8,8 +8,8 @@ from search import search
 from rewrite import rewrite_question
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
-USE_RERANKER = False
-USE_REWRITING = False
+USE_RERANKER = True
+USE_REWRITING = True
 N_CANDIDATES = 10
 
 K = 5
