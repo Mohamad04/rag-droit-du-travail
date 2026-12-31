@@ -65,6 +65,8 @@ Limit: the training questions cover the same articles as the test, so the gain o
 
 ## How it works
 
+The default mode is a fixed pipeline:
+
 ```mermaid
 flowchart LR
     Q[Question] --> W[LLM rewriting<br/>in legal terms]
@@ -77,16 +79,20 @@ flowchart LR
 
 - **Rewriting:** an LLM turns the question into one French sentence with legal vocabulary. Only the search uses it: the answer is written from the original question, in its language.
 - **Chunks:** one article per chunk, preceded by its section path, such as `Contrat de travail à durée déterminée > Conclusion et exécution du contrat > Période d'essai`. The path separates articles that share a section name.
-- **Search:** normalized `multilingual-e5-small` embeddings and cosine similarity over a NumPy matrix. The best 10 articles are re-scored by `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, and 5 are kept.
+- **Search:** normalized embeddings from `e5-small-travail`, the fine-tuned `multilingual-e5-small`, and cosine similarity over a NumPy matrix. The best 10 articles are re-scored by `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, and 5 are kept.
 - **Generation:** `gpt-5.4-mini` fills a Pydantic schema with two fields, `answerable` and `answer`. The refusal decision is read from a boolean, not guessed from the text.
 - **Citations:** extracted from the answer, then matched with the retrieved articles. The interface only shows articles that were both retrieved and cited, with their full text.
 - **Language:** the answer follows the language of the question.
+
+### Agent mode
+
+A checkbox on the web page replaces this pipeline with an agent (`src/agent.py`). The same LLM receives the search as a tool, with the same embeddings and reranker but no separate rewriting step. It writes its own queries, searches again when part of the question is not covered, and must answer after 5 steps at most. Its citations are checked in the same way.
 
 ## API and deployment
 
 | Part | Choice |
 |------|--------|
-| API | FastAPI: `POST /ask`, with questions limited to 3 to 500 characters |
+| API | FastAPI: `POST /ask`, with questions limited to 3 to 500 characters and an optional `mode`: `rag` (default) or `agent` |
 | Rate limit | 5 questions per minute per visitor, sliding window, in memory |
 | Image | Docker, with the index and both models included, so startup needs no download |
 | Dependencies | CPU-only PyTorch: the environment went from 5.9 GB to 1.6 GB |
@@ -98,9 +104,9 @@ The rate limiter keeps its counters in memory, so the app runs as a single insta
 ## Limitations
 
 - **Partial corpus:** 457 articles from 17 chapters (contracts, dismissal, working time, leave, parenthood, harassment, minimum wage). Decrees and collective agreements are not included.
-- **Small evaluation set:** 30 questions. Retrieval was scored on 25 of them, so one question moves hit@1 by 4 points. Half of them were prepared with an AI assistant, partly from situations found on public forums.
+- **Small evaluation sets:** 30 questions to tune the system and 60 held out. In the first set, retrieval was scored on 25 questions, so one question moves hit@1 by 4 points. Half of that set was prepared with an AI assistant, partly from situations found on public forums.
 - **Rewriting is not deterministic:** the same question can be searched with different words, so its scores are averages. A first single run gave a hit@1 of 0.76, far above the average. A rewrite can also change the meaning of a question, and it costs a second LLM call.
-- **Questions that need two articles:** the search often finds the specific rule and misses the general one, such as the extra leave days for a child without the 2.5 days per month.
+- **Questions that need two articles:** in the default mode, the single search often finds the specific rule and misses the general one, such as the extra leave days for a child without the 2.5 days per month.
 - **Clumsy endings:** an answer that is already complete sometimes ends by listing what the articles do not say.
 - **Long articles:** at least three articles exceed the 512 tokens read by the embedding model, so their end is invisible to the search.
 - **A cited article is not always a well-used one:** the checks confirm that citations exist, not that every sentence is faithful to them.
@@ -137,6 +143,19 @@ uv run python src/multi_run.py --name my_prompt     # 10 generation runs, calls 
 uv run python src/analyze_runs.py --name my_prompt  # which questions fail, and how often
 ```
 
+On the held-out test set, with the RAG or the agent:
+
+```bash
+uv run python src/evaluate.py --questions eval/test_questions.jsonl
+uv run python src/multi_run.py --name my_rag --runs 3 --questions eval/test_questions.jsonl
+uv run python src/multi_run.py --name my_agent --agent --runs 3 --questions eval/test_questions.jsonl
+uv run python src/score_by_class.py --name my_agent --questions eval/test_questions.jsonl  # questions to answer vs to refuse
+```
+
+All the commands in this section use the fine-tuned model. To measure the original one, set `MODEL_NAME` to `intfloat/multilingual-e5-small` in `src/build_index.py`, then rebuild the index. Reranking and rewriting are switched on and off at the top of `src/evaluate.py`.
+
+The fine-tuning script is `src/train_embeddings.py`. It needs a GPU and the `accelerate` package, which is not in the project dependencies.
+
 Generation and scoring are separate: the LLM answers are saved once, then scored as often as needed for free.
 
 ## Next steps
@@ -145,14 +164,13 @@ Generation and scoring are separate: the LLM answers are saved once, then scored
 - Improve the answer prompt
 - Ask the user for a missing detail, such as the type of leave or the business sector
 - Split the articles that are too long for the embedding model
-- An agent that can search several times and calculate, compared with this fixed pipeline
 
 ## Project structure
 
 ```
-data/      legal texts, corpus and chunks
-eval/      questions, saved runs
-src/       pipeline, evaluation and API
+data/      legal texts, corpus, chunks and training questions
+eval/      tuning and held-out questions, saved runs
+src/       pipeline, agent, evaluation, fine-tuning and API
 tests/     unit tests
 web/       interface
 docs/      experiment log
