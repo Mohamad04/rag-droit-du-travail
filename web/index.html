@@ -41,6 +41,7 @@
   <form id="form">
     <label for="question">Votre question</label>
     <textarea id="question" maxlength="500" required></textarea>
+    <label><input type="checkbox" id="agent"> Recherche approfondie (agent, plus lent)</label>
     <button class="send" id="send">Poser la question</button>
   </form>
 
@@ -114,11 +115,12 @@ async function ask(question) {
   $("answer").hidden = true;
   $("sources").hidden = true;
   $("status").textContent = "Recherche dans les articles…";
+  
   try {
     const response = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question: question, mode: $("agent").checked ? "agent" : "rag" })
     });
     if (response.status === 429 || response.status === 422) {
       $("status").textContent = response.status === 429
