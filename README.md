@@ -49,6 +49,20 @@ The agent finds the right articles more often because it can search several time
 
 Limits: with 60 questions, the 3-point gap in decisions is within the margin of error. The agent also reads more articles than the RAG, so part of its gain may come from that. Most questions were drafted with an LLM and only partly checked by hand.
 
+### Fine-tuned embeddings
+
+`multilingual-e5-small` was fine-tuned on 2,173 synthetic questions generated from the 457 articles. Questions too close to the evaluation sets were removed first. Expected article in the top 5, on the 30 answerable held-out questions:
+
+| Setup | Original | Fine-tuned |
+|---|---|---|
+| Embeddings only | 50% | **67%** |
+| + reranking | 53% | **70%** |
+| + reranking and rewriting (mean of 3 runs) | 77% | **93%** |
+
+The app now uses the fine-tuned model, published on [Hugging Face](https://huggingface.co/Mohamad04/e5-small-travail). The results above this section were measured with the original one.
+
+Limit: the training questions cover the same articles as the test, so the gain on unseen articles is unknown.
+
 ## How it works
 
 ```mermaid

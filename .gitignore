@@ -15,5 +15,5 @@ Thumbs.db
 dist/
 build/
 data/index
-.venv-linux/models/
+.venv-linux/
 models/
