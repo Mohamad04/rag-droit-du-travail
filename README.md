@@ -34,20 +34,23 @@ The tested alternatives, the failures and the reasons behind each choice are in 
 
 ### Fixed RAG vs agent on a held-out test set
 
-60 new questions, never used to tune the system: 30 answerable, 30 that must be refused. Mean of 3 runs.
+60 new questions, never used to tune the system: 30 answerable, 30 that must be refused. Mean of 3 runs, with the original embeddings and with the [fine-tuned ones](#fine-tuned-embeddings).
 
-| | RAG | Agent |
-|---|---|---|
-| Correct answer/refuse decision | 88% | **91%** |
-| - answerable questions | 91% | **100%** |
-| - questions to refuse | **84%** | 82% |
-| Expected articles cited | 77% | **93%** |
-| Invented citations | 0 | 0 |
-| Time per question | **~5 s** | ~8 s |
+| | RAG, original | Agent, original | RAG, fine-tuned | Agent, fine-tuned |
+|---|---|---|---|---|
+| Correct answer/refuse decision | 88% | 91% | **92%** | 91% |
+| - answerable questions | 91% | 100% | 100% | 100% |
+| - questions to refuse | 84% | 82% | 83% | 82% |
+| Expected articles cited | 77% | 93% | 91% | **99%** |
+| Invented citations | 0 | 0 | 0 | 0 |
 
-The agent finds the right articles more often because it can search several times. It does not refuse better: both systems still answer some questions that the corpus only partly covers.
+One question at a time, the RAG takes about 5 s and the agent about 8 s.
 
-Limits: with 60 questions, the 3-point gap in decisions is within the margin of error. The agent also reads more articles than the RAG, so part of its gain may come from that. Most questions were drafted with an LLM and only partly checked by hand.
+- **Better embeddings bring the simple RAG close to the agent:** with them, it no longer refuses a question it could answer. It is the default mode of the app.
+- **The agent still finds slightly more articles**, because it can search several times.
+- **Refusals do not improve:** every version still answers about one in six of the questions it should refuse, often when an article covers the topic but not the question.
+
+Limits: with 60 questions, gaps of a few points are within the margin of error. The agent also reads more articles than the RAG, so part of its gain may come from that. Most questions were drafted with an LLM and only partly checked by hand.
 
 ### Fine-tuned embeddings
 
@@ -59,7 +62,7 @@ Limits: with 60 questions, the 3-point gap in decisions is within the margin of 
 | + reranking | 53% | **70%** |
 | + reranking and rewriting (mean of 3 runs) | 77% | **93%** |
 
-The app now uses the fine-tuned model, published on [Hugging Face](https://huggingface.co/Mohamad04/e5-small-travail). The results above this section were measured with the original one.
+The app now uses the fine-tuned model, published on [Hugging Face](https://huggingface.co/Mohamad04/e5-small-travail). The retrieval and generation tables at the top of this page were measured with the original one.
 
 Limit: the training questions cover the same articles as the test, so the gain on unseen articles is unknown.
 
