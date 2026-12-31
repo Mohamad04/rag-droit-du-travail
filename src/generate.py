@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import dotenv
 import pycountry
 from langdetect import DetectorFactory, LangDetectException, detect
+from langdetect.detector_factory import init_factory
 from openai import OpenAI
 
 from rewrite import rewrite_question
@@ -19,6 +20,7 @@ class GenerationResult:
 
 logger = logging.getLogger(__name__)
 DetectorFactory.seed = 0
+init_factory()  # load the languages now: the lazy loading is not thread-safe
 
 MODEL = "gpt-5.4-mini"
 

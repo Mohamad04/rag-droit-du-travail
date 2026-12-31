@@ -5,9 +5,10 @@ from pathlib import Path
 from sentence_transformers import SentenceTransformer
 
 from build_chunks import load_corpus
-from build_index import MODEL_NAME
 
 TRAINING_PATH = Path("data/training_questions.jsonl")
+# The original model, not the one of the app: the 0.90 threshold was chosen with it
+MODEL_NAME = "intfloat/multilingual-e5-small"
 EVAL_PATHS = [Path("eval/questions.jsonl"), Path("eval/test_questions.jsonl")]
 
 model = SentenceTransformer(MODEL_NAME)

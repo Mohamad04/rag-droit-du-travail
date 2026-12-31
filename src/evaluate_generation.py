@@ -1,5 +1,6 @@
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from build_chunks import load_corpus
@@ -9,15 +10,31 @@ logger = logging.getLogger(__name__)
 
 QUESTIONS_PATH = Path("eval/questions.jsonl")
 GENERATIONS_PATH = Path("eval/generations.jsonl")
+N_WORKERS = 8
 
 
-def generate_all(questions: list[dict], output_path: Path, answer=generate) -> None:
-    with open(output_path, "w", encoding="utf-8") as f:
-        for i, q in enumerate(questions, start=1):
-            try:
-                result = answer(q["question"])
-            except Exception:
-                logger.exception("Generation failed for %s", q["id"])
+def generate_all(
+    questions: list[dict], output_path: Path, answer=generate, workers: int = N_WORKERS
+) -> None:
+    """Answer the questions in parallel, and write them in their original order."""
+
+    def answer_or_none(q):
+        try:
+            return answer(q["question"])
+        except Exception:
+            logger.exception("Generation failed for %s", q["id"])
+            return None
+
+    missing = []
+    with (
+        ThreadPoolExecutor(max_workers=workers) as pool,
+        open(output_path, "w", encoding="utf-8") as f,
+    ):
+        # map yields the results in the order of the questions, not of completion
+        results = pool.map(answer_or_none, questions)
+        for i, (q, result) in enumerate(zip(questions, results), start=1):
+            if result is None:
+                missing.append(q["id"])
                 continue
 
             record = {
@@ -28,6 +45,10 @@ def generate_all(questions: list[dict], output_path: Path, answer=generate) -> N
             }
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             logger.info("[%d/%d] %s done", i, len(questions), q["id"])
+
+    print(f"{output_path}: {len(missing)} missing questions out of {len(questions)}")
+    if missing:
+        print(f"  Missing: {', '.join(missing)}")
 
 
 def main():

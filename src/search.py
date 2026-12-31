@@ -1,4 +1,5 @@
 import json
+from threading import Lock
 
 import numpy as np
 from sentence_transformers import CrossEncoder, SentenceTransformer
@@ -28,11 +29,15 @@ keyword_index = BM25([chunk_texts[chunk_id] for chunk_id in chunk_ids])
 RERANK_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 reranker = CrossEncoder(RERANK_MODEL)
 
+# The threads share both models: only one of them can use a model at a time
+model_lock = Lock()
+
 
 def rerank_candidates(question, candidate_ids, k):
     pairs = [(question, chunk_texts[chunk_id]) for chunk_id in candidate_ids]
 
-    scores = reranker.predict(pairs)
+    with model_lock:
+        scores = reranker.predict(pairs)
 
     ranked = sorted(zip(candidate_ids, scores), key=lambda x: x[1], reverse=True)
 
@@ -45,7 +50,8 @@ def rank_chunks(scores):
 
 
 def search(question, k=5, use_reranker=True, n_candidates=10, hybrid=False):
-    query_vector = model.encode(f"query: {question}", normalize_embeddings=True)
+    with model_lock:
+        query_vector = model.encode(f"query: {question}", normalize_embeddings=True)
     vector_scores = embeddings @ query_vector
     ranking = rank_chunks(vector_scores)
     if hybrid:

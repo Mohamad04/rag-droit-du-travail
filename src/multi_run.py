@@ -5,7 +5,7 @@ from pathlib import Path
 
 from agent import run_agent
 from build_chunks import load_corpus
-from evaluate_generation import QUESTIONS_PATH, generate_all
+from evaluate_generation import N_WORKERS, QUESTIONS_PATH, generate_all
 from generate import generate
 from score_generation import score
 
@@ -30,6 +30,7 @@ def main() -> None:
     parser.add_argument("--agent", action="store_true")
     parser.add_argument("--runs", type=int, default=N_RUNS)
     parser.add_argument("--questions", type=Path, default= QUESTIONS_PATH)
+    parser.add_argument("--workers", type=int, default=N_WORKERS)
     args = parser.parse_args()
     run_dir = RUNS_DIR / args.name
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -39,7 +40,7 @@ def main() -> None:
     runs = []
     for i in range(1, args.runs + 1):
         output_path = run_dir / f"run_{i}.jsonl"
-        generate_all(questions, output_path, answer)
+        generate_all(questions, output_path, answer, args.workers)
         report = score(output_path, args.questions)
         runs.append(report["metrics"])
 
