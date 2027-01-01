@@ -2,7 +2,7 @@
 
 Every configuration tested, with the observations made at the time. The current numbers are in the [README](../README.md).
 
-> **Labels changed after these experiments.** q09 was later found to have no answer in the corpus and was relabeled as unanswerable. The tables below use the original 11 scored questions, so they are not directly comparable to the README, which scores 10.
+> **Labels changed after these experiments.** q09 was later found to have no answer in the corpus and was relabeled as unanswerable. The tables below use the original 11 scored questions, so they are not directly comparable to the README, which scores 25.
 >
 > **The corpus also grew.** Everything before [From 20 to 457 articles](#from-20-to-457-articles) was measured on 20 articles.
 
@@ -300,3 +300,102 @@ The two columns are not the same exam: both the corpus and the questions changed
 - **Answering instead of refusing: 6 cases**, q09 (4) and q23 (2). In the q09 answer that was read, the text says that the articles do not settle the question, although `answerable` is true.
 - **The search causes most missing articles.** With the original labels, 82 of the 97 missed articles were not retrieved, and 15 were retrieved but not cited.
 - **Questions that need two articles are the clearest weakness.** For q12, the rule on dependent children (`L3141-8`) is found but the general rule (`L3141-3`) is missing in all 10 runs. q14 and q20 show the same pattern. A single search is not enough, which is the main argument for testing an agent.
+
+## Agent with a search tool
+
+`src/agent.py` gives the search to the LLM as a tool. The agent writes its own queries, lists the parts of the question that no article covers yet, searches again for them, and must answer after 5 steps at most.
+
+First measure, on the same 30 questions as above:
+
+| Decision | RAG (10 runs) | Agent (3 runs) |
+|----------|---------------|----------------|
+| Questions to answer | 90% | 97% |
+| Questions to refuse | 85% | 50% |
+| Overall | 90% | 91% |
+
+- **The overall score hides the difference.** It suggests a tie, while the agent seems better at answering and much worse at refusing.
+- **Only 4 questions have to be refused**, so the 50% rests on very little. A system that always answers would already score 87%.
+- **Conclusion: this set cannot compare the two.** A balanced one is needed.
+
+## A held-out test set
+
+`eval/test_questions.jsonl` contains 60 new questions: 30 to answer and 30 to refuse. Always answering now scores 50%.
+
+- **Committed before the first measure**, and never used to change a prompt or a setting. The 30 older questions remain the tuning set.
+- **Drafted mostly with an LLM**, some from situations found on public forums, and only partly checked by hand.
+- **Refusing means "not in these 457 articles".** Some of these questions have an answer elsewhere, for example in the regulatory part of the Code. The labels are only valid for this corpus.
+
+Mean of 3 runs, original embeddings:
+
+| Metric | RAG | Agent |
+|--------|-----|-------|
+| Correct answer/refuse decision | 88% | 91% |
+| - questions to answer | 91% | 100% |
+| - questions to refuse | 84% | 82% |
+| Expected articles cited | 77% | 93% |
+| Invented citations | 0 | 0 |
+| Time per question | about 5 s | about 8 s |
+
+- **The agent does not refuse worse than the RAG.** The 50% measured above came from 4 questions.
+- **Its real advantage is finding articles**, because it can search again.
+- **The agent reads more articles than the RAG**, which may explain part of the gain. A RAG reading as many articles has not been tested.
+- The agent time excludes one run, interrupted while the laptop was being moved.
+
+## Fine-tuning the embedding model
+
+Most missing articles are lost by the search, and the common cause is vocabulary. So `multilingual-e5-small` was trained to link everyday questions to articles.
+
+### Training data
+
+- **2,285 synthetic questions** (`src/build_training_data.py`): 5 per article, 4 in everyday language and 1 in legal terms, generated with `gpt-5.4-mini`.
+- **The first prompt gave clean, general questions** ("Est-ce que..."), often the same one five times. Asking for a concrete situation, with a job, a date or what the employer said, gave more realistic ones. 25 questions were read before generating the rest.
+- **112 questions removed** (`src/check_leakage.py`): those about the same article as an evaluation question, with a cosine similarity above 0.90. With 0.92, near copies were still in the training set. 2,173 questions are left.
+
+### Training
+
+`CachedMultipleNegativesRankingLoss`, batches of 32, learning rate 2e-5, 5 epochs, about 3 minutes on a laptop RTX 4050 (6 GB).
+
+- **The other articles of the batch are the wrong answers.** An article must therefore appear only once per batch, otherwise a right answer would also count as a wrong one.
+- **The standard loss ran out of memory.** The cached version processes the pairs 8 at a time and still compares the 32 together.
+- **Validation on the tuning set**, 26 questions, embeddings only:
+
+| | Before | Epoch 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Recall@5 | 0.56 | 0.60 | 0.62 | 0.62 | 0.64 | 0.64 |
+
+### Search results on the held-out test set
+
+30 questions with an answer, one expected article each, so recall@5 equals hit@5.
+
+| Setup | Model | Hit@1 | Hit@3 | Recall@5 | MRR |
+|-------|-------|-------|-------|----------|-----|
+| Embeddings only | original | 0.17 | 0.40 | 0.50 | 0.301 |
+| | **fine-tuned** | 0.40 | 0.60 | 0.67 | 0.509 |
+| + reranker | original | 0.40 | 0.50 | 0.53 | 0.446 |
+| | **fine-tuned** | 0.40 | 0.63 | 0.70 | 0.524 |
+| + reranker and 1 rewrite (mean of 3 runs) | original | - | - | 0.77 | 0.645 |
+| | **fine-tuned** | - | - | **0.93** | **0.731** |
+
+- **The gain remains in the full system**, 28 questions out of 30 instead of 23 on average. Recall@5 was the same in the three runs, against 0.73 to 0.80 with the original model.
+- **Training does not replace rewriting, they add up.** The fine-tuned model without rewriting (0.70) stays below the original one with it (0.77).
+- **The reranker brings little to the fine-tuned model** without rewriting: one more question.
+
+### Answers with the fine-tuned model
+
+60 questions, mean of 3 runs:
+
+| Metric | RAG | Agent |
+|--------|-----|-------|
+| Correct answer/refuse decision | 92% | 91% |
+| - questions to answer | 100% | 100% |
+| - questions to refuse | 83% | 82% |
+| Expected articles cited | 91% | **99%** |
+| Invented citations | 0 | 0 |
+
+- **Better embeddings bring the RAG close to the agent**, which keeps a small advantage on cited articles.
+- **Refusals did not move.** When no article answers, the search still returns the closest ones, and the LLM sometimes takes "same topic" for "answers the question". Better search cannot fix this. Next idea: ask the LLM to quote the sentence that answers, and refuse if there is none.
+
+### Limits
+
+- With 30 questions, one question moves recall@5 by 3 points.
+- The model was trained on questions about the same 457 articles as the test. Its effect on unseen articles is unknown.
